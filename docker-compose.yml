@@ -4,9 +4,15 @@ services:
     restart: unless-stopped
     expose:
       - "3000"
+    volumes:
+      - masar-data:/data
     environment:
       HOST: 0.0.0.0
       PORT: "3000"
+      DATABASE_URL: file:/data/masar.db
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-sonnet-5-5}
       MS_CLIENT_ID: ${MS_CLIENT_ID:-}
+
+volumes:
+  masar-data:

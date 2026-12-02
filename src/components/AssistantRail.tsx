@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { ChatMessage } from '../types.ts'
 import { MagneticButton } from './MagneticButton.tsx'
 
-type AgentChatProps = {
+type AssistantRailProps = {
   messages: ChatMessage[]
   pending: boolean
   anthropic: boolean
@@ -10,12 +10,13 @@ type AgentChatProps = {
 }
 
 const SUGGESTIONS = [
-  'I can study weeknights 2 hours and weekends 4 hours',
-  'Add linear algebra due in 12 days, 7 hours, weight 8',
-  'The essay is more important — set its weight to 10',
+  'Generate my study path for this week',
+  'Find resources for organic chemistry',
+  'Replan after my check-ins',
+  'Explain the plan',
 ]
 
-export function AgentChat({ messages, pending, anthropic, onSend }: AgentChatProps) {
+export function AssistantRail({ messages, pending, anthropic, onSend }: AssistantRailProps) {
   const [text, setText] = useState('')
   const endRef = useRef<HTMLDivElement>(null)
 
@@ -32,13 +33,15 @@ export function AgentChat({ messages, pending, anthropic, onSend }: AgentChatPro
   }
 
   return (
-    <aside className="agent" aria-label="Masar agent">
+    <aside className="agent" aria-label="Study assistant">
       <div className="agent-glow" aria-hidden="true" />
       <header className="agent-head">
-        <p className="eyebrow">Masar</p>
-        <h2>Tell me when you can study.</h2>
+        <p className="eyebrow">Assistant</p>
+        <h2>Ask about the path.</h2>
         <p className="agent-status">
-          {anthropic ? 'Claude is on this calendar.' : 'Claude is waiting on an API key. I can still set hours from a clear sentence.'}
+          {anthropic
+            ? 'Claude can only call allowlisted Masar tools — it will not invent URLs or stations.'
+            : 'No API key yet. Templates still generate, replan, and match catalog materials.'}
         </p>
       </header>
       <div className="agent-log">
@@ -54,11 +57,11 @@ export function AgentChat({ messages, pending, anthropic, onSend }: AgentChatPro
             {message.text}
           </p>
         ))}
-        {pending && <p className="bubble is-pending">Laying that onto the calendar…</p>}
+        {pending && <p className="bubble is-pending">Working through the allowlisted tools…</p>}
         <div ref={endRef} />
       </div>
       <form className="agent-form" onSubmit={submit}>
-        <label className="sr-only" htmlFor="agent-input">Message Masar</label>
+        <label className="sr-only" htmlFor="agent-input">Message assistant</label>
         <textarea
           id="agent-input"
           rows={2}
@@ -70,13 +73,9 @@ export function AgentChat({ messages, pending, anthropic, onSend }: AgentChatPro
               submit(event)
             }
           }}
-          placeholder="Tuesday 90 minutes. The essay matters most."
+          placeholder="Generate the path, or ask why a station is there."
         />
-        <MagneticButton
-          className="btn-primary btn-small"
-          type="submit"
-          disabled={pending || !text.trim()}
-        >
+        <MagneticButton className="btn-primary btn-small" type="submit" disabled={pending || !text.trim()}>
           Send
         </MagneticButton>
       </form>

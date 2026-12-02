@@ -6,11 +6,14 @@ COPY package.json package-lock.json ./
 RUN npm ci
 
 COPY . .
-RUN npm run build
+ENV DATABASE_URL="file:/data/masar.db"
+RUN npx prisma generate && npm run build
 
 ENV NODE_ENV=production
 ENV HOST=0.0.0.0
 ENV PORT=3000
 EXPOSE 3000
 
-CMD ["npx", "tsx", "server/production.ts"]
+RUN mkdir -p /data
+
+CMD ["sh", "-c", "npx prisma db push && npx tsx prisma/seed.ts && npx tsx server/production.ts"]

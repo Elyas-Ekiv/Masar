@@ -1,152 +1,107 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { AgentChat } from './components/AgentChat.tsx'
-import { CalendarBoard } from './components/CalendarBoard.tsx'
-import { ConnectSheet } from './components/ConnectSheet.tsx'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AssistantRail } from './components/AssistantRail.tsx'
 import { Logo } from './components/Icons.tsx'
-import { ResourcePanel } from './components/ResourcePanel.tsx'
-import { Sheet } from './components/Sheet.tsx'
-import { TopicComposer } from './components/TopicComposer.tsx'
+import { ProfileDrawer } from './components/ProfileDrawer.tsx'
+import { StationCard } from './components/StationCard.tsx'
 import { useStageIntro } from './hooks/useMotion.ts'
-import { agentHealth, sendAgent } from './lib/agent.ts'
-import { setOutlookClientId } from './lib/outlook.ts'
-import { todayISO } from './lib/dates.ts'
-import { applyMutations } from './lib/mutations.ts'
-import { buildPlan, topicSnapshot } from './lib/planner.ts'
-import { DEFAULT_AVAILABILITY, loadState, sampleState, saveState } from './lib/storage.ts'
-import { clampWeight, priorityFromWeight } from './lib/weight.ts'
-import type { CalendarEvent, ChatMessage, McpServer, PinnedResource, Priority, ResourceHit, StudyLog, Topic } from './types.ts'
+import {
+  chatAgent,
+  checkIn,
+  deleteTopic,
+  fetchBootstrap,
+  generatePlan,
+  health,
+  replanPath,
+  saveProfile,
+  saveTopic,
+} from './lib/api.ts'
+import { formatDay, formatDayLong, formatMinutes, todayISO } from './lib/format.ts'
+import type { Bootstrap, ChatMessage, Plan } from './types.ts'
 
-type SheetName = 'topic' | 'compose' | 'connect' | 'more' | null
-type CalMode = 'month' | 'week'
-type MobilePane = 'calendar' | 'agent'
+type MobilePane = 'path' | 'assistant'
 
 export default function App() {
-  const today = todayISO()
   const stageRef = useRef<HTMLDivElement>(null)
-  const titleRef = useRef<HTMLInputElement>(null)
   useStageIntro(stageRef)
-  const [stored] = useState(() => loadState())
-  const [topics, setTopics] = useState<Topic[]>(() => stored?.topics ?? [])
-  const [logs, setLogs] = useState<StudyLog[]>(() => stored?.logs ?? [])
-  const [pins, setPins] = useState<PinnedResource[]>(() => stored?.pins ?? [])
-  const [availability, setAvailability] = useState<number[]>(() => stored?.availability ?? [...DEFAULT_AVAILABILITY])
-  const [events, setEvents] = useState<CalendarEvent[]>(() => stored?.events ?? [])
-  const [mcpServers, setMcpServers] = useState<McpServer[]>(() => stored?.mcpServers ?? [])
-  const [selectedId, setSelectedId] = useState<string | null>(() => stored?.selectedTopicId ?? null)
-  const [weekOffset, setWeekOffset] = useState(0)
-  const [cursor, setCursor] = useState(today)
-  const [mode, setMode] = useState<CalMode>('month')
-  const [sheet, setSheet] = useState<SheetName>(null)
-  const [mobilePane, setMobilePane] = useState<MobilePane>('calendar')
+  const today = todayISO()
+  const [boot, setBoot] = useState<Bootstrap | null>(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [profileOpen, setProfileOpen] = useState(false)
+  const [mobilePane, setMobilePane] = useState<MobilePane>('path')
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [pending, setPending] = useState(false)
   const [anthropic, setAnthropic] = useState(false)
 
-  useEffect(() => {
-    saveState({ topics, logs, pins, availability, selectedTopicId: selectedId, events, mcpServers })
-  }, [topics, logs, pins, availability, selectedId, events, mcpServers])
-
-  useEffect(() => {
-    void agentHealth().then((health) => {
-      setAnthropic(health.anthropic)
-      if (health.outlookClientId) setOutlookClientId(health.outlookClientId)
-    })
+  const reload = useCallback(async () => {
+    const next = await fetchBootstrap()
+    setBoot(next)
+    return next
   }, [])
 
-  const plan = useMemo(
-    () => buildPlan(topics, logs, availability, today, events),
-    [topics, logs, availability, today, events],
+  useEffect(() => {
+    void reload().catch((err) => setError(err instanceof Error ? err.message : 'Could not load Masar.'))
+    void health().then((h) => setAnthropic(h.anthropic)).catch(() => setAnthropic(false))
+  }, [reload])
+
+  const student = boot?.student
+  const plan = boot?.plan
+  const stations = plan?.stations ?? []
+  const todayStations = useMemo(
+    () => stations.filter((station) => station.date === today),
+    [stations, today],
   )
-  const selected = topics.find((topic) => topic.id === selectedId) ?? null
-  const selectedSnap = selected ? topicSnapshot(selected, logs, plan.sessions, plan.risks) : null
-  const snapshot = {
-    topics, logs, pins, availability, selectedTopicId: selectedId, events, mcpServers,
-  }
-
-  useEffect(() => {
-    document.title = selected && sheet === 'topic' ? `${selected.title} · Masar` : 'Masar'
-  }, [selected, sheet])
-
-  useEffect(() => {
-    if (!sheet) return
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setSheet(null)
+  const later = useMemo(() => {
+    const map = new Map<string, typeof stations>()
+    for (const station of stations) {
+      if (station.date === today) continue
+      const list = map.get(station.date) ?? []
+      list.push(station)
+      map.set(station.date, list)
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [sheet])
+    return [...map.entries()]
+  }, [stations, today])
+  const openCount = stations.filter((station) => station.status === 'planned').length
+  const doneCount = stations.filter((station) => station.status === 'done').length
 
-  function persist(next: typeof snapshot) {
-    setTopics(next.topics)
-    setLogs(next.logs)
-    setPins(next.pins)
-    setAvailability(next.availability)
-    setEvents(next.events)
-    setMcpServers(next.mcpServers)
-    setSelectedId(next.selectedTopicId)
-  }
-
-  function addTopic(input: { title: string; deadline: string; estimatedMinutes: number; priority: Priority; weight: number }) {
-    const weight = clampWeight(input.weight)
-    const topic: Topic = {
-      id: crypto.randomUUID(),
-      createdAt: new Date().toISOString(),
-      title: input.title,
-      deadline: input.deadline,
-      estimatedMinutes: input.estimatedMinutes,
-      weight,
-      priority: priorityFromWeight(weight),
+  async function withBusy(action: () => Promise<void>) {
+    setBusy(true)
+    setError('')
+    try {
+      await action()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Something failed.')
+    } finally {
+      setBusy(false)
     }
-    setTopics((current) => [...current, topic])
-    setSelectedId(topic.id)
-    setSheet('topic')
   }
 
-  function updateTopic(next: Topic) {
-    setTopics((current) => current.map((topic) => (topic.id === next.id ? next : topic)))
+  function applyPlan(next: Plan) {
+    setBoot((current) => (current ? { ...current, plan: next } : current))
   }
 
-  function removeTopic(id: string) {
-    setTopics((current) => current.filter((topic) => topic.id !== id))
-    setLogs((current) => current.filter((log) => log.topicId !== id))
-    setPins((current) => current.filter((pin) => pin.topicId !== id))
-    setSelectedId((current) => (current === id ? null : current))
-    setSheet(null)
-  }
-
-  function togglePin(topicId: string, hit: ResourceHit) {
-    setPins((current) => {
-      const existing = current.find((pin) => pin.topicId === topicId && pin.url === hit.url)
-      if (existing) return current.filter((pin) => pin.id !== existing.id)
-      return [...current, {
-        id: crypto.randomUUID(),
-        topicId,
-        title: hit.title,
-        kind: hit.kind,
-        url: hit.url,
-        source: hit.source,
-        by: hit.by,
-        cover: hit.cover,
-      }]
+  async function onGenerate() {
+    await withBusy(async () => {
+      const { plan: next } = await generatePlan()
+      applyPlan(next)
+      await reload()
     })
   }
 
-  function openTopic(id: string) {
-    setSelectedId(id)
-    setSheet('topic')
+  async function onReplan() {
+    await withBusy(async () => {
+      const { plan: next } = await replanPath()
+      applyPlan(next)
+      await reload()
+    })
   }
 
-  function openAgent() {
-    setMobilePane('agent')
-  }
-
-  function loadSample() {
-    if (topics.length > 0 && !window.confirm('Replace this calendar with the example?')) return
-    const next = sampleState(today)
-    persist(next)
-    setWeekOffset(0)
-    setCursor(today)
-    setSheet(null)
+  async function onCheck(stationId: string, status: 'done' | 'skipped' | 'planned') {
+    await withBusy(async () => {
+      const { plan: next } = await checkIn(stationId, status)
+      applyPlan(next)
+      await reload()
+    })
   }
 
   async function onSend(text: string) {
@@ -155,22 +110,27 @@ export default function App() {
     setMessages(history)
     setPending(true)
     try {
-      const reply = await sendAgent(
-        history.map((message) => ({ role: message.role, text: message.text })),
-        snapshot,
-        today,
-      )
-      persist(applyMutations(snapshot, reply.mutations, today))
+      const reply = await chatAgent(history.map((message) => ({ role: message.role, text: message.text })))
       setMessages([...history, { id: crypto.randomUUID(), role: 'assistant', text: reply.message }])
-    } catch (error) {
+      if (reply.refresh) await reload()
+    } catch (err) {
       setMessages([...history, {
         id: crypto.randomUUID(),
         role: 'assistant',
-        text: error instanceof Error ? error.message : 'I could not update the calendar.',
+        text: err instanceof Error ? err.message : 'Assistant failed.',
       }])
     } finally {
       setPending(false)
     }
+  }
+
+  if (!boot || !student) {
+    return (
+      <div className="app is-product boot-screen">
+        <p className="eyebrow">Masar</p>
+        <h1>{error || 'Laying out the path…'}</h1>
+      </div>
+    )
   }
 
   return (
@@ -179,124 +139,135 @@ export default function App() {
         <div className="nav-row">
           <div className="brand">
             <Logo />
-            <p className="brand-name">Masar</p>
-          </div>
-          <div className="mode-toggle" role="tablist" aria-label="Calendar">
-            <button type="button" className={mode === 'month' ? 'is-on' : ''} onClick={() => setMode('month')}>Month</button>
-            <button type="button" className={mode === 'week' ? 'is-on' : ''} onClick={() => setMode('week')}>Week</button>
+            <div>
+              <p className="brand-name">Masar</p>
+              <p className="nav-sub">{student.name}'s study path</p>
+            </div>
           </div>
           <div className="nav-actions">
-            <button type="button" className="nav-link is-desktop" onClick={() => setSheet('connect')}>Outlook & MCP</button>
-            <button type="button" className="nav-link is-desktop" onClick={loadSample}>Example</button>
-            <button type="button" className="nav-link is-mobile" onClick={() => setSheet('more')}>More</button>
-            <button type="button" className="btn-primary btn-small" onClick={() => setSheet('compose')}>New topic</button>
+            <button type="button" className="nav-link" onClick={() => setProfileOpen(true)}>Profile</button>
+            <button type="button" className="btn-secondary btn-small" disabled={busy} onClick={() => void onReplan()}>
+              Replan
+            </button>
+            <button type="button" className="btn-primary btn-small" disabled={busy} onClick={() => void onGenerate()}>
+              Generate path
+            </button>
           </div>
         </div>
       </header>
 
       <nav className="mobile-tabs" aria-label="Main">
-        <button
-          type="button"
-          className={mobilePane === 'calendar' ? 'is-on' : ''}
-          onClick={() => setMobilePane('calendar')}
-        >
-          Calendar
-        </button>
-        <button
-          type="button"
-          className={mobilePane === 'agent' ? 'is-on' : ''}
-          onClick={openAgent}
-        >
-          Agent
-        </button>
+        <button type="button" className={mobilePane === 'path' ? 'is-on' : ''} onClick={() => setMobilePane('path')}>Path</button>
+        <button type="button" className={mobilePane === 'assistant' ? 'is-on' : ''} onClick={() => setMobilePane('assistant')}>Assistant</button>
       </nav>
 
       <main className="product" data-pane={mobilePane}>
-        <CalendarBoard
-          today={today}
-          cursor={cursor}
-          mode={mode}
-          weekOffset={weekOffset}
-          topics={topics}
-          sessions={plan.sessions}
-          events={events}
-          selectedId={selectedId}
-          onCursor={setCursor}
-          onOffset={setWeekOffset}
-          onOpen={openTopic}
+        <section className="calendar path-panel">
+          <div className="calendar-aura" aria-hidden="true" />
+          <header className="calendar-head">
+            <div className="calendar-title-block">
+              <p className="eyebrow">Personalised planner + resources</p>
+              <h1 className="title-mask">
+                <span><span>{formatDayLong(today)}</span></span>
+              </h1>
+              <p className="path-lede">
+                Timed stations from mastery, deadlines, and free evenings — each with curated reading, video, or practice from the catalog.
+              </p>
+            </div>
+            <div className="path-stats">
+              <span>{openCount} open</span>
+              <span>{doneCount} done</span>
+              <span>{boot.catalogCount} materials</span>
+              <span>{formatMinutes(student.blockMinutes)} blocks</span>
+            </div>
+          </header>
+
+          {error && <p className="banner">{error}</p>}
+
+          {!plan ? (
+            <div className="empty-path">
+              <h2>No path yet</h2>
+              <p className="quiet">
+                Generate turns Maya’s topics into this week’s stations and attaches 1–3 catalog materials to each one. Works with the assistant off.
+              </p>
+              <button type="button" className="btn-primary" disabled={busy} onClick={() => void onGenerate()}>
+                Generate study path
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="path-section">
+                <h2 className="path-heading">Today’s stations</h2>
+                {todayStations.length === 0 ? (
+                  <p className="quiet">Nothing scheduled today. Check later days, or replan after a check-in.</p>
+                ) : (
+                  <div className="station-stack">
+                    {todayStations.map((station, index) => (
+                      <StationCard
+                        key={station.id}
+                        station={station}
+                        featured={index === 0 && station.status === 'planned'}
+                        onDone={(id) => void onCheck(id, 'done')}
+                        onSkip={(id) => void onCheck(id, 'skipped')}
+                        onReset={(id) => void onCheck(id, 'planned')}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="path-section">
+                <h2 className="path-heading">Rest of the path</h2>
+                {later.length === 0 ? (
+                  <p className="quiet">The rest of the horizon is clear.</p>
+                ) : (
+                  later.map(([date, dayStations]) => (
+                    <div key={date} className="day-path">
+                      <h3>{formatDay(date)}</h3>
+                      <div className="station-stack">
+                        {dayStations.map((station) => (
+                          <StationCard
+                            key={station.id}
+                            station={station}
+                            onDone={(id) => void onCheck(id, 'done')}
+                            onSkip={(id) => void onCheck(id, 'skipped')}
+                            onReset={(id) => void onCheck(id, 'planned')}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </>
+          )}
+        </section>
+
+        <AssistantRail
+          messages={messages}
+          pending={pending}
+          anthropic={anthropic}
+          onSend={(text) => void onSend(text)}
         />
-        <AgentChat messages={messages} pending={pending} anthropic={anthropic} onSend={(text) => void onSend(text)} />
       </main>
 
-      {sheet === 'compose' && (
-        <Sheet title="New topic" onClose={() => setSheet(null)}>
-          <p className="sheet-lede">Or tell Masar in the chat. Significance 1–10 decides who gets the open hours first.</p>
-          <TopicComposer today={today} titleRef={titleRef} compact onAdd={addTopic} />
-        </Sheet>
-      )}
-
-      {sheet === 'connect' && (
-        <Sheet title="Outlook and MCP" onClose={() => setSheet(null)}>
-          <ConnectSheet
-            today={today}
-            events={events}
-            mcpServers={mcpServers}
-            onEvents={setEvents}
-            onMcp={setMcpServers}
-          />
-        </Sheet>
-      )}
-
-      {sheet === 'more' && (
-        <Sheet title="More" onClose={() => setSheet(null)}>
-          <div className="more-sheet">
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => setSheet('connect')}
-            >
-              Outlook & MCP
-            </button>
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => {
-                setSheet(null)
-                loadSample()
-              }}
-            >
-              Load example
-            </button>
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => {
-                setSheet(null)
-                setMobilePane('agent')
-              }}
-            >
-              Open agent
-            </button>
-          </div>
-        </Sheet>
-      )}
-
-      {sheet === 'topic' && (
-        <Sheet wide onClose={() => setSheet(null)}>
-          <ResourcePanel
-            today={today}
-            topic={selected}
-            snap={selectedSnap}
-            pins={pins.filter((pin) => pin.topicId === selected?.id)}
-            onUpdate={updateTopic}
-            onRemove={removeTopic}
-            onLog={(topicId, minutes) => {
-              setLogs((current) => [...current, { id: crypto.randomUUID(), topicId, date: today, minutes }])
-            }}
-            onTogglePin={togglePin}
-            onShowTopics={() => setSheet('compose')}
-          />
-        </Sheet>
+      {profileOpen && (
+        <ProfileDrawer
+          student={student}
+          onClose={() => setProfileOpen(false)}
+          onSaveProfile={async (next) => {
+            const { student: updated } = await saveProfile(next)
+            setBoot((current) => (current ? { ...current, student: updated } : current))
+          }}
+          onSaveTopic={async (topic) => {
+            const next = await saveTopic(topic)
+            setBoot(next)
+          }}
+          onRemoveTopic={async (id) => {
+            const next = await deleteTopic(id)
+            setBoot(next)
+          }}
+        />
       )}
     </div>
   )

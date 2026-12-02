@@ -12,6 +12,9 @@ dist
 dist-ssr
 *.local
 .env
+prisma/*.db
+prisma/*.db-journal
+/data
 
 # Editor directories and files
 .vscode/*

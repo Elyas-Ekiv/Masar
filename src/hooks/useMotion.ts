@@ -16,15 +16,14 @@ export function useStageIntro(root: RefObject<HTMLElement | null>) {
     tl.from('.nav-row > *', { y: -18, opacity: 0, duration: 0.55, stagger: 0.06 }, 0)
       .from('.calendar-head .eyebrow', { y: 12, opacity: 0, duration: 0.4 }, 0.1)
       .from('.title-mask > span > span', { yPercent: 110, duration: 0.85, stagger: 0.05, ease: 'power4.out' }, 0.15)
-      .from('.week-nav', { opacity: 0, x: 16, duration: 0.45 }, 0.35)
-      .from('.cal-dow', { opacity: 0, y: 8, duration: 0.3, stagger: 0.03 }, 0.35)
-      .from('.cal-day', {
+      .from('.path-lede, .path-stats', { opacity: 0, y: 14, duration: 0.45, stagger: 0.08 }, 0.3)
+      .from('.station, .empty-path', {
         opacity: 0,
         y: 22,
-        scale: 0.96,
+        scale: 0.98,
         duration: 0.45,
-        stagger: { each: 0.012, from: 'start' },
-      }, 0.42)
+        stagger: { each: 0.06, from: 'start' },
+      }, 0.4)
       .from('.agent', { x: 48, opacity: 0, duration: 0.7, ease: 'power3.out' }, 0.2)
       .from('.agent-head > *', { y: 14, opacity: 0, duration: 0.4, stagger: 0.05 }, 0.45)
       .from('.agent-suggest button', { y: 16, opacity: 0, duration: 0.35, stagger: 0.06 }, 0.55)

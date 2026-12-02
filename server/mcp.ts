@@ -1,8 +1,9 @@
+import { runAllowlistedTool } from './toolRunner.ts'
 import { MASAR_TOOLS } from './tools.ts'
 
 type Rpc = { jsonrpc?: string; id?: string | number | null; method?: string; params?: unknown }
 
-export function handleMcp(rpc: Rpc): unknown {
+export async function handleMcp(rpc: Rpc): Promise<unknown> {
   const id = rpc.id ?? null
   if (rpc.method === 'initialize') {
     return {
@@ -11,7 +12,7 @@ export function handleMcp(rpc: Rpc): unknown {
       result: {
         protocolVersion: '2025-03-26',
         capabilities: { tools: {} },
-        serverInfo: { name: 'masar', version: '0.2.0' },
+        serverInfo: { name: 'masar', version: '0.3.0' },
       },
     }
   }
@@ -29,15 +30,23 @@ export function handleMcp(rpc: Rpc): unknown {
     }
   }
   if (rpc.method === 'tools/call') {
-    return {
-      jsonrpc: '2.0',
-      id,
-      result: {
-        content: [{
-          type: 'text',
-          text: 'Call this tool through the Masar agent chat so it can write to the open calendar.',
-        }],
-      },
+    const params = (rpc.params && typeof rpc.params === 'object') ? rpc.params as { name?: string; arguments?: unknown } : {}
+    try {
+      const result = await runAllowlistedTool(String(params.name ?? ''), params.arguments ?? {})
+      return {
+        jsonrpc: '2.0',
+        id,
+        result: {
+          content: [{ type: 'text', text: JSON.stringify(result) }],
+          structuredContent: result,
+        },
+      }
+    } catch (error) {
+      return {
+        jsonrpc: '2.0',
+        id,
+        error: { code: -32000, message: error instanceof Error ? error.message : 'Tool failed' },
+      }
     }
   }
   if (rpc.method === 'notifications/initialized' || rpc.method === 'ping') {

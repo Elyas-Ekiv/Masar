@@ -1,0 +1,79 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Student {
+  id           String   @id @default(cuid())
+  name         String
+  horizonDays  Int      @default(7)
+  blockMinutes Int      @default(45)
+  /// JSON array of 7 ints: Sun..Sat study minutes
+  availability String   @default("[0,90,90,90,90,90,120]")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  topics       Topic[]
+  plans        Plan[]
+}
+
+model Topic {
+  id        String    @id @default(cuid())
+  studentId String
+  student   Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  title     String
+  /// 0–100 mastery
+  mastery   Int       @default(40)
+  deadline  String
+  /// 1–10 significance
+  weight    Int       @default(5)
+  createdAt DateTime  @default(now())
+  stations  Station[]
+}
+
+model CatalogItem {
+  id        String            @id @default(cuid())
+  title     String
+  kind      String
+  keywords  String
+  url       String
+  blurb     String
+  source    String
+  materials StationMaterial[]
+}
+
+model Plan {
+  id         String    @id @default(cuid())
+  studentId  String
+  student    Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  weekStart  String
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  stations   Station[]
+}
+
+model Station {
+  id        String            @id @default(cuid())
+  planId    String
+  plan      Plan              @relation(fields: [planId], references: [id], onDelete: Cascade)
+  topicId   String
+  topic     Topic             @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  date      String
+  minutes   Int
+  order     Int
+  status    String            @default("planned")
+  materials StationMaterial[]
+}
+
+model StationMaterial {
+  id            String      @id @default(cuid())
+  stationId     String
+  station       Station     @relation(fields: [stationId], references: [id], onDelete: Cascade)
+  catalogItemId String
+  catalogItem   CatalogItem @relation(fields: [catalogItemId], references: [id], onDelete: Cascade)
+
+  @@unique([stationId, catalogItemId])
+}

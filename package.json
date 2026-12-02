@@ -5,15 +5,23 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "prisma generate && tsc -b && vite build",
     "start": "tsx server/production.ts",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "db:generate": "prisma generate",
+    "db:push": "prisma db push",
+    "db:seed": "tsx prisma/seed.ts --force",
+    "db:setup": "prisma generate && prisma db push && tsx prisma/seed.ts --force"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts --force"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",
     "@azure/msal-browser": "^5.31.0",
     "@gsap/react": "^2.1.2",
+    "@prisma/client": "^6.19.3",
     "gsap": "^3.15.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -25,6 +33,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "oxlint": "^1.94.0",
+    "prisma": "^6.19.3",
     "typescript": "~7.0.2",
     "vite": "^8.4.0"
   }
