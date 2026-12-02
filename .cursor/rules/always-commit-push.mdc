@@ -1,0 +1,24 @@
+---
+description: Always commit and push completed repo work to origin
+alwaysApply: true
+---
+
+# Always commit and push
+
+After finishing a task that changes this repo, **commit and `git push` to origin** without waiting to be asked.
+
+## Required flow
+
+1. Run `git status`, `git diff`, and recent `git log` before committing.
+2. Stage relevant app/project changes only.
+3. Commit with a concise HEREDOC message focused on **why**.
+4. Run `git push` to `origin` (never `--force` on `main`/`master`).
+5. If commit or push fails, stop and report the error.
+
+## Hard limits
+
+- Never commit secrets (`.env`, credentials, tokens, private keys).
+- Never skip hooks (`--no-verify`, etc.).
+- Never force-push `main`/`master`.
+- Skip commit when the working tree is clean; still report that nothing changed.
+- Only skip this flow when the user explicitly says not to commit or push.
