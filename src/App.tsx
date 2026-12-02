@@ -3,7 +3,7 @@ import { AssistantRail } from './components/AssistantRail.tsx'
 import { DayStrip } from './components/DayStrip.tsx'
 import { Logo } from './components/Icons.tsx'
 import { NextUpHero } from './components/NextUpHero.tsx'
-import { ProfileDrawer } from './components/ProfileDrawer.tsx'
+import { SetupWalkthrough } from './components/SetupWalkthrough.tsx'
 import { StationCard } from './components/StationCard.tsx'
 import { useStageIntro } from './hooks/useMotion.ts'
 import {
@@ -31,13 +31,15 @@ export default function App() {
   const [boot, setBoot] = useState<Awaited<ReturnType<typeof fetchBootstrap>> | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [profileOpen, setProfileOpen] = useState(false)
+  const [setupOpen, setSetupOpen] = useState(false)
+  const [setupMode, setSetupMode] = useState<'onboard' | 'edit'>('edit')
   const [mobilePane, setMobilePane] = useState<MobilePane>('path')
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [pending, setPending] = useState(false)
   const [anthropic, setAnthropic] = useState(false)
   const [toast, setToast] = useState('')
   const [pulse, setPulse] = useState(false)
+  const autoOnboardRef = useRef(false)
 
   const reload = useCallback(async () => {
     const next = await fetchBootstrap()
@@ -46,9 +48,22 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    void reload().catch((err) => setError(err instanceof Error ? err.message : 'Could not load Masar.'))
+    void reload()
+      .then((next) => {
+        if (!autoOnboardRef.current && !next.plan) {
+          autoOnboardRef.current = true
+          setSetupMode('onboard')
+          setSetupOpen(true)
+        }
+      })
+      .catch((err) => setError(err instanceof Error ? err.message : 'Could not load Masar.'))
     void health().then((h) => setAnthropic(h.anthropic)).catch(() => setAnthropic(false))
   }, [reload])
+
+  function openSetup(mode: 'onboard' | 'edit' = 'edit') {
+    setSetupMode(mode)
+    setSetupOpen(true)
+  }
 
   useEffect(() => {
     if (!toast) return
@@ -205,7 +220,7 @@ export default function App() {
             </div>
           </div>
           <div className="nav-actions">
-            <button type="button" className="nav-link" onClick={() => setProfileOpen(true)}>Setup</button>
+            <button type="button" className="nav-link" onClick={() => openSetup('edit')}>Setup</button>
             <button type="button" className="btn-secondary btn-small" disabled={busy || !plan} onClick={() => void onReplan()}>
               Replan
             </button>
@@ -266,17 +281,25 @@ export default function App() {
             <div className="empty-path">
               <h2>Start today’s مسار</h2>
               <p className="quiet">
-                {student.topics.length} topics · ~{formatMinutes(weeklyMinutes)} free each week.
-                Build timed stations with curated readings, videos, and practice.
+                A short walkthrough sets your name, topics, and free evenings — then Masar builds timed stations with materials.
               </p>
-              <div className="empty-topics">
-                {student.topics.map((topic) => (
-                  <span key={topic.id}>{topic.title} · due {topic.deadline}</span>
-                ))}
+              {student.topics.length > 0 && (
+                <div className="empty-topics">
+                  {student.topics.map((topic) => (
+                    <span key={topic.id}>{topic.title} · due {topic.deadline}</span>
+                  ))}
+                </div>
+              )}
+              <div className="empty-today-actions">
+                <button type="button" className="btn-primary" disabled={busy} onClick={() => openSetup('onboard')}>
+                  Start setup walkthrough
+                </button>
+                {student.topics.length > 0 && weeklyMinutes > 0 && (
+                  <button type="button" className="btn-secondary" disabled={busy} onClick={() => void onGenerate()}>
+                    Build with current setup
+                  </button>
+                )}
               </div>
-              <button type="button" className="btn-primary" disabled={busy} onClick={() => void onGenerate()}>
-                Build my study path
-              </button>
             </div>
           ) : (
             <>
@@ -422,10 +445,12 @@ export default function App() {
 
       {toast && <div className="toast" role="status">{toast}</div>}
 
-      {profileOpen && (
-        <ProfileDrawer
+      {setupOpen && (
+        <SetupWalkthrough
           student={student}
-          onClose={() => setProfileOpen(false)}
+          hasPlan={Boolean(plan)}
+          mode={setupMode}
+          onClose={() => setSetupOpen(false)}
           onSaveProfile={async (next) => {
             await saveProfile(next)
             await reload()
@@ -437,6 +462,14 @@ export default function App() {
           onRemoveTopic={async (id) => {
             const next = await deleteTopic(id)
             setBoot(next)
+          }}
+          onBuildPath={async () => {
+            const { plan: next } = await generatePlan()
+            applyPlan(next)
+            await reload()
+            setToast('Path built — today’s stations are ready.')
+            setPulse(true)
+            window.setTimeout(() => setPulse(false), 700)
           }}
         />
       )}

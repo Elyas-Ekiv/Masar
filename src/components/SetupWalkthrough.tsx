@@ -5,15 +5,25 @@ import type { Student, Topic } from '../types.ts'
 import { MicButton } from './MicButton.tsx'
 import { Sheet } from './Sheet.tsx'
 
-type ProfileDrawerProps = {
+type SetupWalkthroughProps = {
   student: Student
+  hasPlan: boolean
+  mode?: 'onboard' | 'edit'
   onClose: () => void
   onSaveProfile: (next: { name: string; horizonDays: number; blockMinutes: number; availability: number[] }) => Promise<void>
   onSaveTopic: (topic: { id?: string; title: string; mastery: number; deadline: string; weight: number }) => Promise<void>
   onRemoveTopic: (id: string) => Promise<void>
+  onBuildPath: () => Promise<void>
 }
 
-type Tab = 'topics' | 'time' | 'you'
+type Step = 'welcome' | 'topics' | 'time' | 'review'
+
+const STEPS: { id: Step; label: string; blurb: string }[] = [
+  { id: 'welcome', label: 'You', blurb: 'What should we call you on the path?' },
+  { id: 'topics', label: 'Topics', blurb: 'What are you studying, and when is it due?' },
+  { id: 'time', label: 'Free time', blurb: 'When can you actually sit down and study?' },
+  { id: 'review', label: 'Build', blurb: 'Confirm, then Masar lays out timed stations.' },
+]
 
 const EVENING_PRESETS = [
   { label: 'Off', minutes: 0 },
@@ -35,24 +45,9 @@ const IMPORTANCE = [
 ] as const
 
 const WEEK_PRESETS: { id: string; label: string; hint: string; availability: number[] }[] = [
-  {
-    id: 'weeknights',
-    label: 'Weeknights',
-    hint: 'Mon–Fri evenings',
-    availability: [0, 90, 90, 90, 90, 60, 0],
-  },
-  {
-    id: 'balanced',
-    label: 'Balanced',
-    hint: 'Nights + Saturday',
-    availability: [0, 90, 90, 90, 90, 60, 150],
-  },
-  {
-    id: 'weekend',
-    label: 'Weekend push',
-    hint: 'Light week, heavy Sat/Sun',
-    availability: [120, 45, 45, 45, 45, 45, 180],
-  },
+  { id: 'weeknights', label: 'Weeknights', hint: 'Mon–Fri evenings', availability: [0, 90, 90, 90, 90, 60, 0] },
+  { id: 'balanced', label: 'Balanced', hint: 'Nights + Saturday', availability: [0, 90, 90, 90, 90, 60, 150] },
+  { id: 'weekend', label: 'Weekend push', hint: 'Light weekdays, big weekend', availability: [120, 45, 45, 45, 45, 45, 180] },
 ]
 
 function defaultDeadline(): string {
@@ -81,9 +76,31 @@ function matchPreset(availability: number[]): string | null {
   return null
 }
 
-export function ProfileDrawer({ student, onClose, onSaveProfile, onSaveTopic, onRemoveTopic }: ProfileDrawerProps) {
+function readyLabel(mastery: number) {
+  if (mastery < 35) return 'Just starting'
+  if (mastery < 60) return 'Getting there'
+  return 'Mostly ready'
+}
+
+function priorityLabel(weight: number) {
+  if (weight >= 9) return 'Critical'
+  if (weight >= 7) return 'Important'
+  return 'Normal'
+}
+
+export function SetupWalkthrough({
+  student,
+  hasPlan,
+  mode = 'edit',
+  onClose,
+  onSaveProfile,
+  onSaveTopic,
+  onRemoveTopic,
+  onBuildPath,
+}: SetupWalkthroughProps) {
   const today = todayISO()
-  const [tab, setTab] = useState<Tab>('topics')
+  const startStep: Step = mode === 'onboard' ? 'welcome' : 'topics'
+  const [step, setStep] = useState<Step>(startStep)
   const [name, setName] = useState(student.name)
   const [horizonDays, setHorizonDays] = useState(student.horizonDays)
   const [blockMinutes, setBlockMinutes] = useState(student.blockMinutes)
@@ -95,6 +112,7 @@ export function ProfileDrawer({ student, onClose, onSaveProfile, onSaveTopic, on
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
   const [showFineTune, setShowFineTune] = useState(false)
+
   const topicSpeech = useSpeechRecognition({
     onFinal: (transcript) => setTitle(transcript.replace(/\.$/, '').trim()),
   })
@@ -102,30 +120,55 @@ export function ProfileDrawer({ student, onClose, onSaveProfile, onSaveTopic, on
     onFinal: (transcript) => setName(transcript.replace(/\.$/, '').trim()),
   })
 
+  const stepIndex = STEPS.findIndex((item) => item.id === step)
   const activePreset = useMemo(() => matchPreset(availability), [availability])
   const weeklyMinutes = availability.reduce((sum, n) => sum + n, 0)
+  const canLeaveTopics = student.topics.length > 0
+  const canLeaveTime = weeklyMinutes > 0
 
-  async function saveSchedule() {
-    setBusy(true)
+  async function persistProfile() {
+    await onSaveProfile({ name, horizonDays, blockMinutes, availability })
+  }
+
+  async function goNext() {
     setNote('')
+    setBusy(true)
     try {
-      await onSaveProfile({ name, horizonDays, blockMinutes, availability })
-      setNote('Schedule saved — path updated to match your free time.')
+      if (step === 'welcome') {
+        if (!name.trim()) {
+          setNote('Add a name to continue.')
+          return
+        }
+        await persistProfile()
+        setStep('topics')
+        return
+      }
+      if (step === 'topics') {
+        if (!canLeaveTopics) {
+          setNote('Add at least one topic first.')
+          return
+        }
+        setStep('time')
+        return
+      }
+      if (step === 'time') {
+        if (!canLeaveTime) {
+          setNote('Pick some free evenings so Masar has time to place stations.')
+          return
+        }
+        await persistProfile()
+        setStep('review')
+      }
     } finally {
       setBusy(false)
     }
   }
 
-  async function saveYou(event: FormEvent) {
-    event.preventDefault()
-    setBusy(true)
+  function goBack() {
     setNote('')
-    try {
-      await onSaveProfile({ name, horizonDays, blockMinutes, availability })
-      setNote('Saved.')
-    } finally {
-      setBusy(false)
-    }
+    if (step === 'topics') setStep('welcome')
+    else if (step === 'time') setStep('topics')
+    else if (step === 'review') setStep('time')
   }
 
   async function addTopic(event: FormEvent) {
@@ -136,7 +179,7 @@ export function ProfileDrawer({ student, onClose, onSaveProfile, onSaveTopic, on
     try {
       const clean = title.trim()
       await onSaveTopic({ title: clean, mastery, deadline, weight })
-      setNote(`“${clean}” is on your path.`)
+      setNote(`Added “${clean}”. Add another, or continue.`)
       setTitle('')
       setDeadline(defaultDeadline())
       setMastery(45)
@@ -146,26 +189,86 @@ export function ProfileDrawer({ student, onClose, onSaveProfile, onSaveTopic, on
     }
   }
 
+  async function finish() {
+    setBusy(true)
+    setNote('')
+    try {
+      await persistProfile()
+      await onBuildPath()
+      onClose()
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : 'Could not build the path.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const current = STEPS[stepIndex] ?? STEPS[0]
+
   return (
-    <Sheet title="Your setup" wide onClose={onClose}>
-      <div className="setup-tabs" role="tablist" aria-label="Setup">
-        <button type="button" role="tab" aria-selected={tab === 'topics'} className={tab === 'topics' ? 'is-on' : ''} onClick={() => setTab('topics')}>
-          Topics
-        </button>
-        <button type="button" role="tab" aria-selected={tab === 'time'} className={tab === 'time' ? 'is-on' : ''} onClick={() => setTab('time')}>
-          Free time
-        </button>
-        <button type="button" role="tab" aria-selected={tab === 'you'} className={tab === 'you' ? 'is-on' : ''} onClick={() => setTab('you')}>
-          You
-        </button>
+    <Sheet title={mode === 'onboard' ? 'Set up مسار' : 'Edit setup'} wide onClose={onClose}>
+      <div className="walk-progress" aria-label="Setup progress">
+        {STEPS.map((item, index) => {
+          const state = index < stepIndex ? 'done' : index === stepIndex ? 'on' : ''
+          return (
+            <button
+              key={item.id}
+              type="button"
+              className={`walk-step${state ? ` is-${state}` : ''}`}
+              disabled={mode === 'onboard' && index > stepIndex}
+              onClick={() => {
+                if (mode === 'edit' || index <= stepIndex) setStep(item.id)
+              }}
+            >
+              <span className="walk-step-num">{index + 1}</span>
+              <span className="walk-step-label">{item.label}</span>
+            </button>
+          )
+        })}
       </div>
+
+      <header className="walk-head">
+        <p className="eyebrow">Step {stepIndex + 1} of {STEPS.length}</p>
+        <h3>{current?.label}</h3>
+        <p className="setup-lede">{current?.blurb}</p>
+      </header>
 
       {note && <p className="profile-note">{note}</p>}
 
-      {tab === 'topics' && (
-        <section className="setup-pane">
-          <p className="setup-lede">What are you studying? Add a subject and due date — Masar handles the rest.</p>
+      {step === 'welcome' && (
+        <section className="setup-pane walk-pane">
+          <div className="walk-hero-card">
+            <p className="eyebrow">مسار · Masar</p>
+            <p>
+              We’ll turn your subjects, deadlines, and free evenings into a daily path —
+              each block comes with curated reading, video, or practice.
+            </p>
+          </div>
+          <label className="topic-main-field">
+            Your name
+            <div className="voice-field">
+              <input
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                placeholder={nameSpeech.listening ? 'Listening…' : 'e.g. Maya'}
+                required
+                autoFocus
+              />
+              <MicButton
+                supported={nameSpeech.supported}
+                listening={nameSpeech.listening}
+                disabled={busy}
+                label="Speak name"
+                onClick={nameSpeech.toggle}
+              />
+            </div>
+            {nameSpeech.error && <span className="mic-error">{nameSpeech.error}</span>}
+          </label>
+        </section>
+      )}
 
+      {step === 'topics' && (
+        <section className="setup-pane walk-pane">
           <form className="topic-quick-form" onSubmit={(event) => void addTopic(event)}>
             <label className="topic-main-field">
               Subject
@@ -191,7 +294,6 @@ export function ProfileDrawer({ student, onClose, onSaveProfile, onSaveTopic, on
               Due date
               <input type="date" value={deadline} min={today} onChange={(event) => setDeadline(event.target.value)} required />
             </label>
-
             <div className="chip-row">
               <span className="chip-label">How ready?</span>
               {READY_LEVELS.map((level) => (
@@ -205,7 +307,6 @@ export function ProfileDrawer({ student, onClose, onSaveProfile, onSaveTopic, on
                 </button>
               ))}
             </div>
-
             <div className="chip-row">
               <span className="chip-label">Priority</span>
               {IMPORTANCE.map((level) => (
@@ -219,9 +320,8 @@ export function ProfileDrawer({ student, onClose, onSaveProfile, onSaveTopic, on
                 </button>
               ))}
             </div>
-
-            <button className="btn-primary" type="submit" disabled={busy || !title.trim()}>
-              Add to path
+            <button className="btn-secondary" type="submit" disabled={busy || !title.trim()}>
+              Add topic
             </button>
           </form>
 
@@ -236,9 +336,9 @@ export function ProfileDrawer({ student, onClose, onSaveProfile, onSaveTopic, on
                   <span>
                     {dueLabel(topic.deadline, today)}
                     {' · '}
-                    {topic.mastery < 35 ? 'Just starting' : topic.mastery < 60 ? 'Getting there' : 'Mostly ready'}
+                    {readyLabel(topic.mastery)}
                     {' · '}
-                    {topic.weight >= 9 ? 'Critical' : topic.weight >= 7 ? 'Important' : 'Normal'}
+                    {priorityLabel(topic.weight)}
                   </span>
                 </div>
                 <button
@@ -266,10 +366,8 @@ export function ProfileDrawer({ student, onClose, onSaveProfile, onSaveTopic, on
         </section>
       )}
 
-      {tab === 'time' && (
-        <section className="setup-pane">
-          <p className="setup-lede">When can you study? Pick a week shape, then tweak a day if you need to.</p>
-
+      {step === 'time' && (
+        <section className="setup-pane walk-pane">
           <div className="preset-grid">
             {WEEK_PRESETS.map((preset) => (
               <button
@@ -296,7 +394,6 @@ export function ProfileDrawer({ student, onClose, onSaveProfile, onSaveTopic, on
                       className={minutes === preset.minutes ? 'is-on' : ''}
                       onClick={() => {
                         setAvailability((current) => current.map((item, i) => (i === index ? preset.minutes : item)))
-                        setShowFineTune(true)
                       }}
                     >
                       {preset.label}
@@ -307,13 +404,9 @@ export function ProfileDrawer({ student, onClose, onSaveProfile, onSaveTopic, on
             ))}
           </div>
 
-          <p className="quiet">About {formatMinutes(weeklyMinutes)} / week across free evenings.</p>
+          <p className="quiet">About {formatMinutes(weeklyMinutes)} free each week.</p>
 
-          <button
-            type="button"
-            className="text-link"
-            onClick={() => setShowFineTune((value) => !value)}
-          >
+          <button type="button" className="text-link" onClick={() => setShowFineTune((value) => !value)}>
             {showFineTune ? 'Hide session length' : 'Session length & planning window'}
           </button>
 
@@ -347,40 +440,67 @@ export function ProfileDrawer({ student, onClose, onSaveProfile, onSaveTopic, on
               </div>
             </div>
           )}
+        </section>
+      )}
 
-          <button type="button" className="btn-primary" disabled={busy} onClick={() => void saveSchedule()}>
-            Save free time
+      {step === 'review' && (
+        <section className="setup-pane walk-pane">
+          <div className="walk-review">
+            <div className="walk-review-card">
+              <p className="chip-label">Student</p>
+              <strong>{name.trim() || student.name}</strong>
+            </div>
+            <div className="walk-review-card">
+              <p className="chip-label">Topics · {student.topics.length}</p>
+              <ul>
+                {student.topics.map((topic) => (
+                  <li key={topic.id}>
+                    <strong>{topic.title}</strong>
+                    <span>{dueLabel(topic.deadline, today)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="walk-review-card">
+              <p className="chip-label">Free time</p>
+              <strong>{formatMinutes(weeklyMinutes)} / week</strong>
+              <span className="quiet">
+                {activePreset
+                  ? WEEK_PRESETS.find((preset) => preset.id === activePreset)?.label
+                  : 'Custom evenings'}
+                {' · '}
+                {blockMinutes}m sessions · {horizonDays}-day horizon
+              </span>
+            </div>
+          </div>
+          <p className="setup-lede">
+            {hasPlan
+              ? 'Rebuild the path with your latest topics and free evenings.'
+              : 'Masar will place timed stations and attach 1–3 catalog materials to each one.'}
+          </p>
+        </section>
+      )}
+
+      <footer className="walk-nav">
+        {step !== 'welcome' ? (
+          <button type="button" className="btn-secondary" disabled={busy} onClick={goBack}>
+            Back
           </button>
-        </section>
-      )}
-
-      {tab === 'you' && (
-        <section className="setup-pane">
-          <p className="setup-lede">Just your name for the daily path. Everything else lives under Topics and Free time.</p>
-          <form className="profile-form" onSubmit={(event) => void saveYou(event)}>
-            <label>
-              Name
-              <div className="voice-field">
-                <input
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                  placeholder={nameSpeech.listening ? 'Listening…' : 'Your name'}
-                  required
-                />
-                <MicButton
-                  supported={nameSpeech.supported}
-                  listening={nameSpeech.listening}
-                  disabled={busy}
-                  label="Speak name"
-                  onClick={nameSpeech.toggle}
-                />
-              </div>
-              {nameSpeech.error && <span className="mic-error">{nameSpeech.error}</span>}
-            </label>
-            <button className="btn-primary" type="submit" disabled={busy}>Save</button>
-          </form>
-        </section>
-      )}
+        ) : (
+          <button type="button" className="btn-secondary" disabled={busy} onClick={onClose}>
+            {mode === 'onboard' ? 'Skip for now' : 'Close'}
+          </button>
+        )}
+        {step !== 'review' ? (
+          <button type="button" className="btn-primary" disabled={busy} onClick={() => void goNext()}>
+            Continue
+          </button>
+        ) : (
+          <button type="button" className="btn-primary" disabled={busy || !canLeaveTopics || !canLeaveTime} onClick={() => void finish()}>
+            {hasPlan ? 'Rebuild my path' : 'Build my study path'}
+          </button>
+        )}
+      </footer>
     </Sheet>
   )
 }
