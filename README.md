@@ -17,7 +17,7 @@ Open http://127.0.0.1:5173/
 
 1. Create an application from this GitHub repo.
 2. Use **Docker Compose** (this repo has `docker-compose.yml`) or a **Dockerfile** build.
-3. Publish port **3000**.
+3. Point the domain at container port **3000**. Do not publish host `3000:3000` if that port is already used on the server.
 4. Paste the environment block below into the service **Environment** tab, then redeploy.
 
 Runtime env — no rebuild needed except the first deploy:
