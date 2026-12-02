@@ -50,8 +50,15 @@ export default function App() {
 
   useEffect(() => {
     void reload()
-      .then((next) => {
-        if (!autoOnboardRef.current && !next.plan) {
+      .then(async (next) => {
+        // Demo-ready: if Maya already has topics but no plan, build the path automatically.
+        if (!next.plan && next.student.topics.length > 0) {
+          const { plan: built } = await generatePlan()
+          setBoot({ ...next, plan: built })
+          return
+        }
+        // True first-run only (no topics yet) opens the guided walkthrough.
+        if (!autoOnboardRef.current && next.student.topics.length === 0) {
           autoOnboardRef.current = true
           setSetupMode('onboard')
           setSetupOpen(true)
