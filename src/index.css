@@ -425,7 +425,10 @@ h1, h2, h3, p { margin: 0; }
   color: var(--ink);
   border-color: var(--line);
   border-radius: 16px 16px 4px 16px;
+  display: grid;
+  gap: 8px;
 }
+.bubble.is-user > p { margin: 0; }
 .bubble.is-caption {
   max-width: 100%;
   background: transparent;
@@ -605,6 +608,85 @@ h1, h2, h3, p { margin: 0; }
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+.attach-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 8px 14px;
+  min-height: 40px;
+  font-weight: 600;
+}
+.attach-button:hover { border-color: rgba(15, 118, 110, 0.35); }
+.attach-button:disabled { opacity: 0.5; cursor: not-allowed; }
+.attach-button .icon { width: 16px; height: 16px; display: block; }
+.attach-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.attach-chips.is-sent { margin-bottom: 2px; }
+.attach-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 5px 8px 5px 6px;
+  border-radius: 12px;
+  border: 1px solid rgba(15, 118, 110, 0.18);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(243, 247, 249, 0.92));
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset;
+}
+.attach-chip.has-thumb { padding-left: 5px; }
+.attach-thumb {
+  width: 34px;
+  height: 34px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  flex: 0 0 auto;
+}
+.attach-kind {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: rgba(15, 118, 110, 0.1);
+  color: var(--cyan);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.attach-name {
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+.attach-remove {
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  padding: 0;
+  line-height: 1;
+  font-size: 1.05rem;
+}
+.attach-remove:hover {
+  background: rgba(190, 18, 60, 0.1);
+  color: var(--danger);
 }
 .mic-button {
   display: inline-flex;

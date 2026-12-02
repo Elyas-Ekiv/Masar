@@ -46,6 +46,21 @@ export function IconClose() {
   )
 }
 
+export function IconPaperclip() {
+  return (
+    <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M8.5 12.5 14 7a3.2 3.2 0 1 1 4.5 4.5l-7.2 7.2a4.5 4.5 0 0 1-6.4-6.4L12 5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
 type KindIconProps = { kind: 'book' | 'article' | 'paper' | 'video' | 'course' }
 
 export function KindGlyph({ kind }: KindIconProps) {

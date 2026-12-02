@@ -77,9 +77,19 @@ export type AgentCard =
   | { type: 'materials'; topic: string; items: AgentMaterialCard[] }
   | { type: 'actions'; items: AgentAction[] }
 
+export type AgentAttachment = {
+  name: string
+  mimeType: string
+  /** Base64 data URL for images (and PDFs when sent for vision). */
+  dataUrl?: string
+  /** Extracted plain text for text/* notes. */
+  text?: string
+}
+
 export type ChatMessage = {
   id: string
   role: 'user' | 'assistant'
   text: string
   cards?: AgentCard[]
+  attachments?: AgentAttachment[]
 }

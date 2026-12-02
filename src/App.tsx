@@ -18,7 +18,7 @@ import {
   saveTopic,
 } from './lib/api.ts'
 import { formatDay, formatDayLong, formatMinutes, todayISO } from './lib/format.ts'
-import type { ChatMessage, Plan } from './types.ts'
+import type { AgentAttachment, ChatMessage, Plan } from './types.ts'
 
 type MobilePane = 'path' | 'assistant'
 
@@ -163,13 +163,23 @@ export default function App() {
     })
   }
 
-  async function onSend(text: string) {
-    const user: ChatMessage = { id: crypto.randomUUID(), role: 'user', text }
+  async function onSend(text: string, attachments?: AgentAttachment[]) {
+    const user: ChatMessage = {
+      id: crypto.randomUUID(),
+      role: 'user',
+      text,
+      attachments: attachments?.length ? attachments : undefined,
+    }
     const history = [...messages, user]
     setMessages(history)
     setPending(true)
     try {
-      const reply = await chatAgent(history.map((message) => ({ role: message.role, text: message.text })))
+      const reply = await chatAgent(history.map((message) => ({
+        role: message.role,
+        text: message.text,
+        // Only resend attachment payloads on the newest turn to keep history light.
+        attachments: message.id === user.id ? message.attachments : undefined,
+      })))
       setMessages([...history, {
         id: crypto.randomUUID(),
         role: 'assistant',
@@ -424,7 +434,7 @@ export default function App() {
           messages={messages}
           pending={pending}
           anthropic={anthropic}
-          onSend={(text) => void onSend(text)}
+          onSend={(text, attachments) => void onSend(text, attachments)}
         />
       </main>
 
