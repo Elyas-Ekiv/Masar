@@ -1,0 +1,132 @@
+import type { CSSProperties } from 'react'
+import {
+  formatMonthDay,
+  formatWeekday,
+  monthGrid,
+  monthTitle,
+  sameMonth,
+  weekDates,
+  weekTitle,
+} from '../lib/dates.ts'
+import { topicTone } from '../lib/tone.ts'
+import type { CalendarEvent, Session, Topic } from '../types.ts'
+
+type CalendarBoardProps = {
+  today: string
+  cursor: string
+  mode: 'month' | 'week'
+  weekOffset: number
+  topics: Topic[]
+  sessions: Session[]
+  events: CalendarEvent[]
+  selectedId: string | null
+  onCursor: (iso: string) => void
+  onOffset: (offset: number) => void
+  onOpen: (id: string) => void
+}
+
+export function CalendarBoard({
+  today,
+  cursor,
+  mode,
+  weekOffset,
+  topics,
+  sessions,
+  events,
+  selectedId,
+  onCursor,
+  onOffset,
+  onOpen,
+}: CalendarBoardProps) {
+  const days = mode === 'month' ? monthGrid(cursor) : weekDates(today, weekOffset)
+
+  return (
+    <section className="calendar" aria-label="Study calendar">
+      <header className="calendar-head">
+        <div>
+          <p className="eyebrow">{mode === 'month' ? 'Calendar' : 'This week'}</p>
+          <h1>{mode === 'month' ? monthTitle(cursor) : weekTitle(weekOffset, days[0] ?? today)}</h1>
+        </div>
+        <div className="week-nav">
+          <button
+            type="button"
+            aria-label="Previous"
+            onClick={() => mode === 'month'
+              ? onCursor(shiftMonth(cursor, -1))
+              : onOffset(weekOffset - 1)}
+          >
+            ←
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              onCursor(today)
+              onOffset(0)
+            }}
+          >
+            Today
+          </button>
+          <button
+            type="button"
+            aria-label="Next"
+            onClick={() => mode === 'month'
+              ? onCursor(shiftMonth(cursor, 1))
+              : onOffset(weekOffset + 1)}
+          >
+            →
+          </button>
+        </div>
+      </header>
+
+      <div className={mode === 'month' ? 'cal-grid is-month' : 'cal-grid is-week'}>
+        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((name) => (
+          <p key={name} className="cal-dow">{name}</p>
+        ))}
+        {days.map((date) => {
+          const daySessions = sessions.filter((session) => session.date === date)
+          const dayEvents = events.filter((event) => event.date === date)
+          const muted = mode === 'month' && !sameMonth(date, cursor)
+          return (
+            <article
+              key={date}
+              className={`cal-day${date === today ? ' is-today' : ''}${muted ? ' is-muted' : ''}`}
+            >
+              <header>
+                <span>{formatWeekday(date)}</span>
+                <strong>{formatMonthDay(date).split(' ')[0]}</strong>
+              </header>
+              {dayEvents.map((event) => (
+                <p key={event.id} className="cal-busy">{event.title}</p>
+              ))}
+              {daySessions.map((session) => {
+                const topic = topics.find((item) => item.id === session.topicId)
+                if (!topic) return null
+                const tone = topicTone(topic.id)
+                return (
+                  <button
+                    key={session.id}
+                    type="button"
+                    className={`cal-event${session.topicId === selectedId ? ' is-selected' : ''}${session.status === 'done' ? ' is-done' : ''}`}
+                    style={{ '--tone': tone.bg, '--tone-ink': tone.ink, '--tone-bar': tone.bar } as CSSProperties}
+                    onClick={() => onOpen(topic.id)}
+                  >
+                    <span>{topic.title}</span>
+                    <em>{Math.round(session.minutes / 60 * 10) / 10}h</em>
+                  </button>
+                )
+              })}
+            </article>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
+function shiftMonth(iso: string, delta: number): string {
+  const [year, month] = iso.split('-').map(Number)
+  const date = new Date(year ?? 2026, (month ?? 1) - 1 + delta, 1)
+  const nextYear = date.getFullYear()
+  const nextMonth = String(date.getMonth() + 1).padStart(2, '0')
+  return `${nextYear}-${nextMonth}-01`
+}
