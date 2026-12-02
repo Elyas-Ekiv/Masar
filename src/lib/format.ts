@@ -31,3 +31,19 @@ export function todayISO(): string {
 export function weekdayName(index: number): string {
   return WEEKDAYS_LONG[index] ?? WEEKDAYS[index] ?? ''
 }
+
+/** Topic weight chips: Low=3, Medium=5, High=9 (API still stores 1–10). */
+export const WEIGHT_LEVELS = [
+  { label: 'Low', weight: 3 },
+  { label: 'Medium', weight: 5 },
+  { label: 'High', weight: 9 },
+] as const
+
+export type WeightLabel = (typeof WEIGHT_LEVELS)[number]['label']
+
+/** Map stored integer weight → Low / Medium / High for UI copy. */
+export function weightLabel(weight: number): WeightLabel {
+  if (weight >= 8) return 'High'
+  if (weight >= 5) return 'Medium'
+  return 'Low'
+}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { formatMinutes } from '../lib/format.ts'
+import { formatMinutes, weightLabel } from '../lib/format.ts'
 import type { Station } from '../types.ts'
 
 type StationCardProps = {
@@ -40,7 +40,7 @@ export function StationCard({ station, featured, onDone, onSkip, onReset }: Stat
           <h3>{station.topic.title}</h3>
           {!minimized && (
             <p className="station-meta">
-              Mastery {station.topic.mastery}% · weight {station.topic.weight}/10 · due {station.topic.deadline}
+              Mastery {station.topic.mastery}% · {weightLabel(station.topic.weight)} priority · due {station.topic.deadline}
             </p>
           )}
         </button>

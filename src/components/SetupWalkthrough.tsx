@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { useSpeechRecognition } from '../hooks/useSpeechRecognition.ts'
-import { formatDay, formatMinutes, todayISO, weekdayName } from '../lib/format.ts'
+import { formatDay, formatMinutes, todayISO, weekdayName, WEIGHT_LEVELS, weightLabel } from '../lib/format.ts'
 import type { Student, Topic } from '../types.ts'
 import { MicButton } from './MicButton.tsx'
 import { Sheet } from './Sheet.tsx'
@@ -36,12 +36,6 @@ const READY_LEVELS = [
   { label: 'Just starting', mastery: 20 },
   { label: 'Getting there', mastery: 45 },
   { label: 'Mostly ready', mastery: 70 },
-] as const
-
-const IMPORTANCE = [
-  { label: 'Normal', weight: 5 },
-  { label: 'Important', weight: 8 },
-  { label: 'Critical', weight: 10 },
 ] as const
 
 const WEEK_PRESETS: { id: string; label: string; hint: string; availability: number[] }[] = [
@@ -80,12 +74,6 @@ function readyLabel(mastery: number) {
   if (mastery < 35) return 'Just starting'
   if (mastery < 60) return 'Getting there'
   return 'Mostly ready'
-}
-
-function priorityLabel(weight: number) {
-  if (weight >= 9) return 'Critical'
-  if (weight >= 7) return 'Important'
-  return 'Normal'
 }
 
 export function SetupWalkthrough({
@@ -309,7 +297,7 @@ export function SetupWalkthrough({
             </div>
             <div className="chip-row">
               <span className="chip-label">Priority</span>
-              {IMPORTANCE.map((level) => (
+              {WEIGHT_LEVELS.map((level) => (
                 <button
                   key={level.label}
                   type="button"
@@ -338,7 +326,7 @@ export function SetupWalkthrough({
                     {' · '}
                     {readyLabel(topic.mastery)}
                     {' · '}
-                    {priorityLabel(topic.weight)}
+                    {weightLabel(topic.weight)}
                   </span>
                 </div>
                 <button
