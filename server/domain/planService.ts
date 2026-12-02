@@ -27,6 +27,9 @@ export async function updateProfile(input: {
   availability?: number[]
 }) {
   const student = await ensureStudent()
+  const scheduleChanged = input.horizonDays !== undefined
+    || input.blockMinutes !== undefined
+    || input.availability !== undefined
   const next = await prisma.student.update({
     where: { id: student.id },
     data: {
@@ -39,6 +42,7 @@ export async function updateProfile(input: {
     },
     include: { topics: { orderBy: { deadline: 'asc' } } },
   })
+  if (scheduleChanged) await refreshPlanIfPresent()
   return serializeStudent(next)
 }
 
@@ -63,12 +67,22 @@ export async function upsertTopic(input: {
   } else {
     await prisma.topic.create({ data: { ...data, studentId: student.id } })
   }
+  // Topics only show on the path after stations are rebuilt.
+  await refreshPlanIfPresent()
   return getBootstrap()
 }
 
 export async function removeTopic(id: string) {
   await prisma.topic.delete({ where: { id } })
+  await refreshPlanIfPresent()
   return getBootstrap()
+}
+
+async function refreshPlanIfPresent() {
+  const student = await ensureStudent()
+  const existing = await prisma.plan.findFirst({ where: { studentId: student.id } })
+  if (!existing) return null
+  return generatePlan()
 }
 
 export async function generatePlan() {

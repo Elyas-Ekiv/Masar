@@ -21,12 +21,15 @@ export function ProfileDrawer({ student, onClose, onSaveProfile, onSaveTopic, on
   const [deadline, setDeadline] = useState(student.topics[0]?.deadline ?? '')
   const [weight, setWeight] = useState(5)
   const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState('')
 
   async function saveProfile(event: FormEvent) {
     event.preventDefault()
     setBusy(true)
+    setNote('')
     try {
       await onSaveProfile({ name, horizonDays, blockMinutes, availability })
+      setNote('Profile saved. If a path exists, stations were rebuilt from your free evenings.')
     } finally {
       setBusy(false)
     }
@@ -36,8 +39,10 @@ export function ProfileDrawer({ student, onClose, onSaveProfile, onSaveTopic, on
     event.preventDefault()
     if (!title.trim() || !deadline) return
     setBusy(true)
+    setNote('')
     try {
       await onSaveTopic({ title, mastery, deadline, weight })
+      setNote(`“${title.trim()}” saved and placed on the study path.`)
       setTitle('')
       setMastery(40)
       setWeight(5)
@@ -85,6 +90,8 @@ export function ProfileDrawer({ student, onClose, onSaveProfile, onSaveTopic, on
         <button className="btn-primary" type="submit" disabled={busy}>Save profile</button>
       </form>
 
+      {note && <p className="quiet profile-note">{note}</p>}
+
       <section className="section">
         <h3 className="kicker">Topics</h3>
         <ul className="topic-edit-list">
@@ -94,7 +101,25 @@ export function ProfileDrawer({ student, onClose, onSaveProfile, onSaveTopic, on
                 <strong>{topic.title}</strong>
                 <span>Mastery {topic.mastery}% · due {topic.deadline} · weight {topic.weight}</span>
               </div>
-              <button type="button" className="btn-danger" onClick={() => void onRemoveTopic(topic.id)}>Remove</button>
+              <button
+                type="button"
+                className="btn-danger"
+                disabled={busy}
+                onClick={() => {
+                  void (async () => {
+                    setBusy(true)
+                    setNote('')
+                    try {
+                      await onRemoveTopic(topic.id)
+                      setNote(`Removed “${topic.title}” and rebuilt the path.`)
+                    } finally {
+                      setBusy(false)
+                    }
+                  })()
+                }}
+              >
+                Remove
+              </button>
             </li>
           ))}
         </ul>

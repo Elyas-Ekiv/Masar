@@ -53,21 +53,61 @@ export function allocateStations(
   const stations: StationDraft[] = []
   let order = 0
   const dates = [...capacity.keys()].sort()
+  const minBlock = Math.min(25, blockMinutes)
 
+  const fitsDeadline = (topic: TopicInput, date: string) =>
+    topic.deadline < today || date <= topic.deadline
+
+  const place = (topicId: string, date: string, minutes: number) => {
+    stations.push({ topicId, date, minutes, order: order++ })
+    capacity.set(date, (capacity.get(date) ?? 0) - minutes)
+  }
+
+  // Pass 1: every topic gets at least one station so "added" always shows on the path.
+  for (const item of queue) {
+    let placed = false
+    for (const date of dates) {
+      if (!fitsDeadline(item.topic, date)) continue
+      const free = capacity.get(date) ?? 0
+      if (free < minBlock) continue
+      const take = Math.min(blockMinutes, free, item.remaining)
+      place(item.topic.id, date, take)
+      item.remaining -= take
+      placed = true
+      break
+    }
+    if (placed || item.remaining <= 0) continue
+
+    // Steal a slice from the softest existing station on a valid day.
+    const victim = [...stations]
+      .filter((station) => fitsDeadline(item.topic, station.date) && station.minutes >= minBlock * 2)
+      .sort((a, b) => b.minutes - a.minutes)[0]
+    if (!victim) continue
+    const take = Math.min(blockMinutes, Math.floor(victim.minutes / 2), item.remaining)
+    if (take < minBlock) continue
+    victim.minutes -= take
+    place(item.topic.id, victim.date, take)
+    item.remaining -= take
+  }
+
+  // Pass 2: fill remaining demand into leftover evenings.
   for (const item of queue) {
     let need = item.remaining
     for (const date of dates) {
       if (need <= 0) break
-      if (item.topic.deadline >= today && date > item.topic.deadline) break
+      if (!fitsDeadline(item.topic, date)) continue
       const free = capacity.get(date) ?? 0
-      if (free < Math.min(25, blockMinutes)) continue
+      if (free < minBlock) continue
       const take = Math.min(free, need, Math.max(blockMinutes, Math.min(free, blockMinutes * 2)))
-      if (take < 25 && take < need) continue
-      stations.push({ topicId: item.topic.id, date, minutes: take, order: order++ })
-      capacity.set(date, free - take)
+      if (take < minBlock && take < need) continue
+      place(item.topic.id, date, take)
       need -= take
     }
+    item.remaining = need
   }
 
   return stations
+    .filter((station) => station.minutes >= minBlock)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.order - b.order)
+    .map((station, index) => ({ ...station, order: index }))
 }

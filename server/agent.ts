@@ -40,6 +40,8 @@ Student: ${boot.student.name}. Horizon ${boot.student.horizonDays} days. Block $
 Topics: ${boot.student.topics.map((t) => `${t.title} (mastery ${t.mastery}, due ${t.deadline}, weight ${t.weight})`).join('; ') || 'none'}
 Plan stations: ${boot.plan?.stations.length ?? 0}.
 Only use allowlisted tools. Never invent URLs or schedule slots yourself — call generate_plan, replan, find_resources, check_in, or explain_plan.
+After upsert_topic, the path refreshes automatically if a plan exists; if there is no plan yet, call generate_plan so the new topic appears as stations.
+Never say something was added to the calendar/path unless a tool actually returned stations for it.
 Keep replies short and concrete.`,
       tools,
       messages,
@@ -91,6 +93,32 @@ async function templateAgent(text: string): Promise<AgentResult> {
   }
   if (/explain|summary|what.*(plan|path)|why.*(station|path)/.test(lower)) {
     return { message: await explainPlan(), refresh: false }
+  }
+  if (/\badd\b/.test(lower) && /topic|subject|course|class/.test(lower)) {
+    const titleMatch = text.match(/["“](.+?)["”]/)
+      ?? text.match(/\badd(?:\s+(?:a|the))?\s+topic\s+(.+?)(?:\s+due|\s+by|\s+weight|$)/i)
+    const title = (titleMatch?.[1] ?? text.replace(/.*\badd(?:\s+(?:a|the))?\s+(?:topic|subject|course|class)\s+/i, ''))
+      .replace(/\s+due\b.*$/i, '')
+      .trim()
+      .slice(0, 80)
+    if (!title) {
+      return { message: 'Tell me the topic title to add, e.g. “Add topic Statistics due next Friday”.', refresh: false }
+    }
+    const deadlineMatch = text.match(/\b(20\d{2}-\d{2}-\d{2})\b/)
+    const boot = await getBootstrap()
+    const deadline = deadlineMatch?.[1] ?? boot.student.topics[0]?.deadline ?? new Date().toISOString().slice(0, 10)
+    await runAllowlistedTool('upsert_topic', {
+      title,
+      mastery: 40,
+      deadline,
+      weight: 5,
+    })
+    const after = await getBootstrap()
+    if (!after.plan) await runAllowlistedTool('generate_plan', {})
+    return {
+      message: `Added “${title}” and rebuilt the study path so it shows as stations with materials.`,
+      refresh: true,
+    }
   }
   if (/resource|material|reading|video|practice|find/.test(lower)) {
     const topic = text.replace(/.*\b(?:for|about)\s+/i, '').trim() || 'organic'

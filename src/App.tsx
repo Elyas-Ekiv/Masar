@@ -256,8 +256,9 @@ export default function App() {
           student={student}
           onClose={() => setProfileOpen(false)}
           onSaveProfile={async (next) => {
-            const { student: updated } = await saveProfile(next)
-            setBoot((current) => (current ? { ...current, student: updated } : current))
+            await saveProfile(next)
+            // Availability / horizon changes rebuild stations server-side — reload full bootstrap.
+            await reload()
           }}
           onSaveTopic={async (topic) => {
             const next = await saveTopic(topic)

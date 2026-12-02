@@ -1204,6 +1204,14 @@ input.title-input:not([type]) {
   color: #fecdd3;
 }
 .quiet { color: var(--ink-soft); }
+.profile-note {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(94, 234, 212, 0.28);
+  background: rgba(94, 234, 212, 0.08);
+  color: var(--cyan);
+}
 .section { margin-top: 28px; }
 
 @media (max-width: 720px) {
