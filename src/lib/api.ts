@@ -1,4 +1,4 @@
-import type { Bootstrap, Plan, Student } from '../types.ts'
+import type { AgentCard, Bootstrap, Plan, Student } from '../types.ts'
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, {
@@ -42,7 +42,7 @@ export function checkIn(stationId: string, status: 'done' | 'skipped' | 'planned
 }
 
 export function chatAgent(messages: { role: 'user' | 'assistant'; text: string }[]) {
-  return request<{ message: string; refresh?: boolean }>('/api/agent', {
+  return request<{ message: string; cards?: AgentCard[]; refresh?: boolean }>('/api/agent', {
     method: 'POST',
     body: JSON.stringify({ messages }),
   })

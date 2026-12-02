@@ -47,8 +47,39 @@ export type Bootstrap = {
   catalogCount: number
 }
 
+export type AgentStat = { label: string; value: string; tone?: 'ok' | 'warn' | 'accent' }
+export type AgentStationChip = {
+  id: string
+  title: string
+  minutes: number
+  status: string
+  kinds: string[]
+}
+export type AgentDayCard = {
+  date: string
+  label: string
+  isToday: boolean
+  stations: AgentStationChip[]
+}
+export type AgentMaterialCard = {
+  id: string
+  title: string
+  kind: string
+  url: string
+  blurb: string
+  source: string
+}
+export type AgentAction = { label: string; prompt: string }
+
+export type AgentCard =
+  | { type: 'stats'; items: AgentStat[] }
+  | { type: 'days'; title?: string; days: AgentDayCard[] }
+  | { type: 'materials'; topic: string; items: AgentMaterialCard[] }
+  | { type: 'actions'; items: AgentAction[] }
+
 export type ChatMessage = {
   id: string
   role: 'user' | 'assistant'
   text: string
+  cards?: AgentCard[]
 }

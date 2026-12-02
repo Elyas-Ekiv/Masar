@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { ChatMessage } from '../types.ts'
+import { AgentCards } from './AgentCards.tsx'
 import { MagneticButton } from './MagneticButton.tsx'
 
 type AssistantRailProps = {
@@ -40,8 +41,8 @@ export function AssistantRail({ messages, pending, anthropic, onSend }: Assistan
         <h2>Manage the day.</h2>
         <p className="agent-status">
           {anthropic
-            ? 'Optional AI — only allowlisted planner tools. It won’t invent URLs or stations.'
-            : 'Works without an API key: generate, replan, and match catalog materials via templates.'}
+            ? 'Replies show stations, times, and real catalog links — not a wall of text.'
+            : 'Structured path cards work without an API key. Generate / Skip / Replan always work too.'}
         </p>
       </header>
       <div className="agent-log">
@@ -53,11 +54,18 @@ export function AssistantRail({ messages, pending, anthropic, onSend }: Assistan
           </div>
         )}
         {messages.map((message) => (
-          <p key={message.id} className={message.role === 'user' ? 'bubble is-user' : 'bubble'}>
-            {message.text}
-          </p>
+          message.role === 'user' ? (
+            <p key={message.id} className="bubble is-user">{message.text}</p>
+          ) : (
+            <div key={message.id} className="agent-reply">
+              {message.text && <p className="bubble is-caption">{message.text}</p>}
+              {message.cards && message.cards.length > 0 && (
+                <AgentCards cards={message.cards} onAction={onSend} />
+              )}
+            </div>
+          )
         ))}
-        {pending && <p className="bubble is-pending">Working through the allowlisted tools…</p>}
+        {pending && <p className="bubble is-pending">Pulling path data…</p>}
         <div ref={endRef} />
       </div>
       <form className="agent-form" onSubmit={submit}>

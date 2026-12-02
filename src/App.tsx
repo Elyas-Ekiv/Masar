@@ -125,7 +125,12 @@ export default function App() {
     setPending(true)
     try {
       const reply = await chatAgent(history.map((message) => ({ role: message.role, text: message.text })))
-      setMessages([...history, { id: crypto.randomUUID(), role: 'assistant', text: reply.message }])
+      setMessages([...history, {
+        id: crypto.randomUUID(),
+        role: 'assistant',
+        text: reply.message,
+        cards: reply.cards,
+      }])
       if (reply.refresh) await reload()
     } catch (err) {
       setMessages([...history, {

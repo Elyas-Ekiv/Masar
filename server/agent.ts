@@ -1,5 +1,13 @@
 import Anthropic from '@anthropic-ai/sdk'
-import { explainPlan, getBootstrap } from './domain/planService.ts'
+import {
+  materialCardsFromStations,
+  materialsCards,
+  pathOverviewCards,
+  shortPathCards,
+  type AgentCard,
+} from './domain/agentCards.ts'
+import { getBootstrap } from './domain/planService.ts'
+import { todayISO } from './domain/dates.ts'
 import { runAllowlistedTool } from './toolRunner.ts'
 import { MASAR_TOOLS } from './tools.ts'
 
@@ -9,6 +17,7 @@ export type AgentRequest = {
 
 export type AgentResult = {
   message: string
+  cards?: AgentCard[]
   refresh?: boolean
 }
 
@@ -25,6 +34,8 @@ export async function runAgent(input: AgentRequest): Promise<AgentResult> {
   const model = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5'
   const tools = [...MASAR_TOOLS] as Anthropic.Messages.ToolUnion[]
   let refresh = false
+  const collected: unknown[] = []
+  const toolNames: string[] = []
 
   const messages: Anthropic.Messages.MessageParam[] = input.messages.map((message) => ({
     role: message.role,
@@ -34,15 +45,11 @@ export async function runAgent(input: AgentRequest): Promise<AgentResult> {
   for (let round = 0; round < 4; round += 1) {
     const response = await client.messages.create({
       model,
-      max_tokens: 1200,
-      system: `You are Masar, a study-path companion.
-Student: ${boot.student.name}. Horizon ${boot.student.horizonDays} days. Block ${boot.student.blockMinutes}m.
-Topics: ${boot.student.topics.map((t) => `${t.title} (mastery ${t.mastery}, due ${t.deadline}, weight ${t.weight})`).join('; ') || 'none'}
-Plan stations: ${boot.plan?.stations.length ?? 0}.
-Only use allowlisted tools. Never invent URLs or schedule slots yourself — call generate_plan, replan, find_resources, check_in, or explain_plan.
-After upsert_topic, the path refreshes automatically if a plan exists; if there is no plan yet, call generate_plan so the new topic appears as stations.
-Never say something was added to the calendar/path unless a tool actually returned stations for it.
-Keep replies short and concrete.`,
+      max_tokens: 500,
+      system: `You are Masar, a daily study-path companion.
+Today is ${todayISO()}. Student: ${boot.student.name}.
+The UI renders structured cards (days, times, material links). Your text must be ONE short sentence only — never list dates, stations, or URLs in prose. Call tools; the app paints the data.
+Only use allowlisted tools. Never invent URLs or schedule slots.`,
       tools,
       messages,
     })
@@ -55,7 +62,13 @@ Keep replies short and concrete.`,
       .trim()
 
     if (toolUses.length === 0 || response.stop_reason === 'end_turn') {
-      return { message: text || 'Done.', refresh }
+      const cards = await cardsFromToolHistory(toolNames, collected, latest)
+      const fallback = pathOverviewCards(await getBootstrap())
+      return {
+        message: shorten(text) || fallback.message,
+        cards: cards.length ? cards : fallback.cards,
+        refresh,
+      }
     }
 
     const toolResults: Anthropic.Messages.ToolResultBlockParam[] = []
@@ -63,10 +76,12 @@ Keep replies short and concrete.`,
       try {
         const result = await runAllowlistedTool(use.name, use.input)
         refresh = true
+        collected.push(result)
+        toolNames.push(use.name)
         toolResults.push({
           type: 'tool_result',
           tool_use_id: use.id,
-          content: JSON.stringify(result).slice(0, 6000),
+          content: JSON.stringify(result).slice(0, 4000),
         })
       } catch (error) {
         toolResults.push({
@@ -82,38 +97,41 @@ Keep replies short and concrete.`,
     messages.push({ role: 'user', content: toolResults })
   }
 
-  return { message: 'I updated the study path.', refresh: true }
+  const bootAfter = await getBootstrap()
+  return { ...shortPathCards(bootAfter, 'Path updated.'), refresh: true }
+}
+
+async function cardsFromToolHistory(names: string[], results: unknown[], latest: string): Promise<AgentCard[]> {
+  const boot = await getBootstrap()
+  if (names.includes('find_resources')) {
+    const idx = names.lastIndexOf('find_resources')
+    const picks = results[idx]
+    if (Array.isArray(picks)) {
+      const topic = latest.replace(/.*\b(?:for|about)\s+/i, '').trim() || 'topic'
+      return materialsCards(topic, picks as never).cards
+    }
+  }
+  if (names.some((name) => ['generate_plan', 'replan', 'explain_plan', 'check_in', 'upsert_topic'].includes(name))) {
+    return pathOverviewCards(boot).cards
+  }
+  return pathOverviewCards(boot).cards
+}
+
+function shorten(text: string): string {
+  if (!text) return ''
+  const first = text.split(/\n+/)[0]?.trim() ?? ''
+  return first.length > 160 ? `${first.slice(0, 157)}…` : first
 }
 
 async function templateAgent(text: string): Promise<AgentResult> {
   const lower = text.toLowerCase()
   if (/replan|redistribut/.test(lower)) {
     await runAllowlistedTool('replan', {})
-    return { message: 'I replanned the path and re-attached materials to each station.', refresh: true }
-  }
-  if (/left|today|what.*(do|next)|remaining|progress/.test(lower)) {
     const boot = await getBootstrap()
-    if (!boot.plan) {
-      return { message: 'No path yet. Ask me to generate your study path for the week.', refresh: false }
-    }
-    const today = new Date()
-    const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
-    const openToday = boot.plan.stations.filter((s) => s.date === iso && s.status === 'planned')
-    const openAll = boot.plan.stations.filter((s) => s.status === 'planned')
-    const done = boot.plan.stations.filter((s) => s.status === 'done').length
-    if (openToday.length === 0) {
-      return {
-        message: `Today is clear. ${openAll.length} stations still open later this week · ${done} done. Mark skips and say “replan” if you need to reshuffle.`,
-        refresh: false,
-      }
-    }
-    return {
-      message: `Today: ${openToday.map((s) => `${s.topic.title} (${s.minutes}m)`).join(' · ')}. Week: ${openAll.length} open · ${done} done.`,
-      refresh: false,
-    }
+    return { ...shortPathCards(boot, 'Replanned — remaining work redistributed with fresh materials.'), refresh: true }
   }
-  if (/explain|summary|what.*(plan|path)|why.*(station|path)/.test(lower)) {
-    return { message: await explainPlan(), refresh: false }
+  if (/left|today|what.*(do|next)|remaining|progress|explain|summary|what.*(plan|path)|why.*(station|path)/.test(lower)) {
+    return { ...pathOverviewCards(await getBootstrap()), refresh: false }
   }
   if (/\badd\b/.test(lower) && /topic|subject|course|class/.test(lower)) {
     const titleMatch = text.match(/["“](.+?)["”]/)
@@ -123,38 +141,57 @@ async function templateAgent(text: string): Promise<AgentResult> {
       .trim()
       .slice(0, 80)
     if (!title) {
-      return { message: 'Tell me the topic title to add, e.g. “Add topic Statistics due next Friday”.', refresh: false }
+      return {
+        message: 'Name the subject to add.',
+        cards: [{ type: 'actions', items: [{ label: 'Example', prompt: 'Add topic Statistics due 2026-12-20' }] }],
+      }
     }
     const deadlineMatch = text.match(/\b(20\d{2}-\d{2}-\d{2})\b/)
     const boot = await getBootstrap()
-    const deadline = deadlineMatch?.[1] ?? boot.student.topics[0]?.deadline ?? new Date().toISOString().slice(0, 10)
-    await runAllowlistedTool('upsert_topic', {
-      title,
-      mastery: 40,
-      deadline,
-      weight: 5,
-    })
+    const deadline = deadlineMatch?.[1] ?? boot.student.topics[0]?.deadline ?? todayISO()
+    await runAllowlistedTool('upsert_topic', { title, mastery: 40, deadline, weight: 5 })
     const after = await getBootstrap()
     if (!after.plan) await runAllowlistedTool('generate_plan', {})
-    return {
-      message: `Added “${title}” and rebuilt the study path so it shows as stations with materials.`,
-      refresh: true,
-    }
+    return { ...shortPathCards(await getBootstrap(), `Added “${title}” to the path.`), refresh: true }
   }
   if (/resource|material|reading|video|practice|find/.test(lower)) {
     const topic = text.replace(/.*\b(?:for|about)\s+/i, '').trim() || 'organic'
-    const result = await runAllowlistedTool('find_resources', { topic })
-    return {
-      message: `Here are catalog matches (no invented links): ${JSON.stringify(result)}`,
-      refresh: false,
+    const result = await runAllowlistedTool('find_resources', { topic }) as {
+      catalogItemId: string
+      title: string
+      kind: string
+      url: string
+      blurb: string
+      source: string
+    }[]
+    const cards = materialsCards(topic, result)
+    const boot = await getBootstrap()
+    const fromStation = materialCardsFromStations(boot.plan?.stations ?? [], topic)
+    const first = cards.cards[0]
+    if (fromStation && first?.type === 'materials' && first.items.length === 0) {
+      return {
+        message: `Materials already on your path for ${fromStation.topic}.`,
+        cards: [fromStation],
+        refresh: false,
+      }
     }
+    return { ...cards, refresh: false }
   }
   if (/generate|build|create.*(path|plan)|schedule|study path/.test(lower)) {
     await runAllowlistedTool('generate_plan', {})
-    return { message: 'I built this week’s stations from your topics, mastery, deadlines, and free evenings.', refresh: true }
+    return { ...shortPathCards(await getBootstrap(), 'Path built for this week.'), refresh: true }
   }
   return {
-    message: 'I can generate a path, replan after check-ins, find catalog materials, or explain the plan. Add ANTHROPIC_API_KEY for full Claude chat — the Generate / Skip / Replan buttons always work either way.',
-    refresh: false,
+    message: 'Ask what’s left today, find materials, or replan — Generate / Skip / Replan always work without chat.',
+    cards: [
+      {
+        type: 'actions',
+        items: [
+          { label: 'What’s left today?', prompt: 'What’s left on today’s path?' },
+          { label: 'Find organic materials', prompt: 'Find resources for organic chemistry' },
+          { label: 'Replan', prompt: 'I skipped last night — replan' },
+        ],
+      },
+    ],
   }
 }
