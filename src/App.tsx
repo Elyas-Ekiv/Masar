@@ -170,7 +170,7 @@ export default function App() {
             </div>
           </div>
           <div className="nav-actions">
-            <button type="button" className="nav-link" onClick={() => setProfileOpen(true)}>Profile</button>
+            <button type="button" className="nav-link" onClick={() => setProfileOpen(true)}>Setup</button>
             <button type="button" className="btn-secondary btn-small" disabled={busy || !plan} onClick={() => void onReplan()}>
               Replan
             </button>
