@@ -16,7 +16,7 @@ Open http://127.0.0.1:5173/
 ## Dokploy
 
 1. Create an application from this GitHub repo.
-2. Build type: **Dockerfile** (this repo already has one).
+2. Use **Docker Compose** (this repo has `docker-compose.yml`) or a **Dockerfile** build.
 3. Publish port **3000**.
 4. Paste the environment block below into the service **Environment** tab, then redeploy.
 
