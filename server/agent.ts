@@ -91,6 +91,27 @@ async function templateAgent(text: string): Promise<AgentResult> {
     await runAllowlistedTool('replan', {})
     return { message: 'I replanned the path and re-attached materials to each station.', refresh: true }
   }
+  if (/left|today|what.*(do|next)|remaining|progress/.test(lower)) {
+    const boot = await getBootstrap()
+    if (!boot.plan) {
+      return { message: 'No path yet. Ask me to generate your study path for the week.', refresh: false }
+    }
+    const today = new Date()
+    const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
+    const openToday = boot.plan.stations.filter((s) => s.date === iso && s.status === 'planned')
+    const openAll = boot.plan.stations.filter((s) => s.status === 'planned')
+    const done = boot.plan.stations.filter((s) => s.status === 'done').length
+    if (openToday.length === 0) {
+      return {
+        message: `Today is clear. ${openAll.length} stations still open later this week · ${done} done. Mark skips and say “replan” if you need to reshuffle.`,
+        refresh: false,
+      }
+    }
+    return {
+      message: `Today: ${openToday.map((s) => `${s.topic.title} (${s.minutes}m)`).join(' · ')}. Week: ${openAll.length} open · ${done} done.`,
+      refresh: false,
+    }
+  }
   if (/explain|summary|what.*(plan|path)|why.*(station|path)/.test(lower)) {
     return { message: await explainPlan(), refresh: false }
   }

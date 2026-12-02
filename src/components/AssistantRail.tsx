@@ -10,10 +10,10 @@ type AssistantRailProps = {
 }
 
 const SUGGESTIONS = [
-  'Generate my study path for this week',
+  'What’s left on today’s path?',
   'Find resources for organic chemistry',
-  'Replan after my check-ins',
-  'Explain the plan',
+  'I skipped last night — replan',
+  'Explain why these stations are here',
 ]
 
 export function AssistantRail({ messages, pending, anthropic, onSend }: AssistantRailProps) {
@@ -36,12 +36,12 @@ export function AssistantRail({ messages, pending, anthropic, onSend }: Assistan
     <aside className="agent" aria-label="Study assistant">
       <div className="agent-glow" aria-hidden="true" />
       <header className="agent-head">
-        <p className="eyebrow">Assistant</p>
-        <h2>Ask about the path.</h2>
+        <p className="eyebrow">Study assistant</p>
+        <h2>Manage the day.</h2>
         <p className="agent-status">
           {anthropic
-            ? 'Claude can only call allowlisted Masar tools — it will not invent URLs or stations.'
-            : 'No API key yet. Templates still generate, replan, and match catalog materials.'}
+            ? 'Optional AI — only allowlisted planner tools. It won’t invent URLs or stations.'
+            : 'Works without an API key: generate, replan, and match catalog materials via templates.'}
         </p>
       </header>
       <div className="agent-log">
@@ -73,7 +73,7 @@ export function AssistantRail({ messages, pending, anthropic, onSend }: Assistan
               submit(event)
             }
           }}
-          placeholder="Generate the path, or ask why a station is there."
+          placeholder="What’s left today? Replan? Find a reading?"
         />
         <MagneticButton className="btn-primary btn-small" type="submit" disabled={pending || !text.trim()}>
           Send

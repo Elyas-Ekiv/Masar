@@ -16,7 +16,8 @@ export function useStageIntro(root: RefObject<HTMLElement | null>) {
     tl.from('.nav-row > *', { y: -18, opacity: 0, duration: 0.55, stagger: 0.06 }, 0)
       .from('.calendar-head .eyebrow', { y: 12, opacity: 0, duration: 0.4 }, 0.1)
       .from('.title-mask > span > span', { yPercent: 110, duration: 0.85, stagger: 0.05, ease: 'power4.out' }, 0.15)
-      .from('.path-lede, .path-stats', { opacity: 0, y: 14, duration: 0.45, stagger: 0.08 }, 0.3)
+      .from('.path-lede, .daily-pulse', { opacity: 0, y: 14, duration: 0.45, stagger: 0.08 }, 0.3)
+      .from('.day-chip', { opacity: 0, y: 10, duration: 0.3, stagger: 0.04 }, 0.38)
       .from('.station, .empty-path', {
         opacity: 0,
         y: 22,
