@@ -1329,18 +1329,42 @@ input.title-input:not([type]) {
   transform: translateY(-1px);
 }
 .station.is-done {
-  opacity: 0.72;
+  opacity: 0.78;
 }
 .station.is-done::before { background: var(--cyan); box-shadow: 0 0 0 4px rgba(94, 234, 212, 0.15); }
 .station.is-skipped {
-  opacity: 0.55;
+  opacity: 0.6;
 }
 .station.is-skipped::before { background: var(--ink-soft); box-shadow: none; }
+.station.is-minimized {
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+.station.is-minimized h3 {
+  font-size: 1.05rem;
+  text-decoration: line-through;
+  text-decoration-color: rgba(94, 234, 212, 0.55);
+  text-decoration-thickness: 1.5px;
+}
+.station.is-skipped.is-minimized h3 {
+  text-decoration-color: rgba(154, 149, 139, 0.7);
+}
+.station-summary {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  cursor: pointer;
+}
+.station-summary:hover h3 { color: var(--acid); }
 .station-top {
   display: flex;
   justify-content: space-between;
   gap: 16px;
-  align-items: start;
+  align-items: center;
 }
 .station-kicker {
   font-size: 0.78rem;
