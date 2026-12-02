@@ -1,6 +1,8 @@
 import { useMemo, useState, type FormEvent } from 'react'
+import { useSpeechRecognition } from '../hooks/useSpeechRecognition.ts'
 import { formatDay, formatMinutes, todayISO, weekdayName } from '../lib/format.ts'
 import type { Student, Topic } from '../types.ts'
+import { MicButton } from './MicButton.tsx'
 import { Sheet } from './Sheet.tsx'
 
 type ProfileDrawerProps = {
@@ -93,6 +95,12 @@ export function ProfileDrawer({ student, onClose, onSaveProfile, onSaveTopic, on
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
   const [showFineTune, setShowFineTune] = useState(false)
+  const topicSpeech = useSpeechRecognition({
+    onFinal: (transcript) => setTitle(transcript.replace(/\.$/, '').trim()),
+  })
+  const nameSpeech = useSpeechRecognition({
+    onFinal: (transcript) => setName(transcript.replace(/\.$/, '').trim()),
+  })
 
   const activePreset = useMemo(() => matchPreset(availability), [availability])
   const weeklyMinutes = availability.reduce((sum, n) => sum + n, 0)
@@ -161,13 +169,23 @@ export function ProfileDrawer({ student, onClose, onSaveProfile, onSaveTopic, on
           <form className="topic-quick-form" onSubmit={(event) => void addTopic(event)}>
             <label className="topic-main-field">
               Subject
-              <input
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
-                placeholder="e.g. Organic chemistry"
-                required
-                autoFocus
-              />
+              <div className="voice-field">
+                <input
+                  value={title}
+                  onChange={(event) => setTitle(event.target.value)}
+                  placeholder={topicSpeech.listening ? 'Listening…' : 'e.g. Organic chemistry'}
+                  required
+                  autoFocus
+                />
+                <MicButton
+                  supported={topicSpeech.supported}
+                  listening={topicSpeech.listening}
+                  disabled={busy}
+                  label="Speak subject"
+                  onClick={topicSpeech.toggle}
+                />
+              </div>
+              {topicSpeech.error && <span className="mic-error">{topicSpeech.error}</span>}
             </label>
             <label className="topic-main-field">
               Due date
@@ -342,7 +360,22 @@ export function ProfileDrawer({ student, onClose, onSaveProfile, onSaveTopic, on
           <form className="profile-form" onSubmit={(event) => void saveYou(event)}>
             <label>
               Name
-              <input value={name} onChange={(event) => setName(event.target.value)} required />
+              <div className="voice-field">
+                <input
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  placeholder={nameSpeech.listening ? 'Listening…' : 'Your name'}
+                  required
+                />
+                <MicButton
+                  supported={nameSpeech.supported}
+                  listening={nameSpeech.listening}
+                  disabled={busy}
+                  label="Speak name"
+                  onClick={nameSpeech.toggle}
+                />
+              </div>
+              {nameSpeech.error && <span className="mic-error">{nameSpeech.error}</span>}
             </label>
             <button className="btn-primary" type="submit" disabled={busy}>Save</button>
           </form>

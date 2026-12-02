@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { ChatMessage } from '../types.ts'
+import { useSpeechRecognition } from '../hooks/useSpeechRecognition.ts'
 import { AgentCards } from './AgentCards.tsx'
 import { MagneticButton } from './MagneticButton.tsx'
+import { MicButton } from './MicButton.tsx'
 
 type AssistantRailProps = {
   messages: ChatMessage[]
@@ -20,6 +22,9 @@ const SUGGESTIONS = [
 export function AssistantRail({ messages, pending, anthropic, onSend }: AssistantRailProps) {
   const [text, setText] = useState('')
   const endRef = useRef<HTMLDivElement>(null)
+  const speech = useSpeechRecognition({
+    onFinal: (transcript) => setText(transcript),
+  })
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
@@ -29,6 +34,7 @@ export function AssistantRail({ messages, pending, anthropic, onSend }: Assistan
     event.preventDefault()
     const next = text.trim()
     if (!next || pending) return
+    speech.stop()
     onSend(next)
     setText('')
   }
@@ -41,8 +47,8 @@ export function AssistantRail({ messages, pending, anthropic, onSend }: Assistan
         <h2>Manage the day.</h2>
         <p className="agent-status">
           {anthropic
-            ? 'Replies show stations, times, and real catalog links — not a wall of text.'
-            : 'Structured path cards work without an API key. Generate / Skip / Replan always work too.'}
+            ? 'Type or tap Voice — replies show stations, times, and real catalog links.'
+            : 'Type or tap Voice. Works without an API key; Generate / Skip / Replan always work too.'}
         </p>
       </header>
       <div className="agent-log">
@@ -81,11 +87,20 @@ export function AssistantRail({ messages, pending, anthropic, onSend }: Assistan
               submit(event)
             }
           }}
-          placeholder="Ask anything — tonight’s focus, materials, deadlines…"
+          placeholder={speech.listening ? 'Listening…' : 'Ask anything — or tap Voice'}
         />
-        <MagneticButton className="btn-primary btn-small" type="submit" disabled={pending || !text.trim()}>
-          Send
-        </MagneticButton>
+        {speech.error && <p className="mic-error">{speech.error}</p>}
+        <div className="agent-form-actions">
+          <MicButton
+            supported={speech.supported}
+            listening={speech.listening}
+            disabled={pending}
+            onClick={speech.toggle}
+          />
+          <MagneticButton className="btn-primary btn-small" type="submit" disabled={pending || !text.trim()}>
+            Send
+          </MagneticButton>
+        </div>
       </form>
     </aside>
   )
