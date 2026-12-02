@@ -16,8 +16,9 @@ import { DEFAULT_AVAILABILITY, loadState, sampleState, saveState } from './lib/s
 import { clampWeight, priorityFromWeight } from './lib/weight.ts'
 import type { CalendarEvent, ChatMessage, McpServer, PinnedResource, Priority, ResourceHit, StudyLog, Topic } from './types.ts'
 
-type SheetName = 'topic' | 'compose' | 'connect' | null
+type SheetName = 'topic' | 'compose' | 'connect' | 'more' | null
 type CalMode = 'month' | 'week'
+type MobilePane = 'calendar' | 'agent'
 
 export default function App() {
   const today = todayISO()
@@ -36,6 +37,7 @@ export default function App() {
   const [cursor, setCursor] = useState(today)
   const [mode, setMode] = useState<CalMode>('month')
   const [sheet, setSheet] = useState<SheetName>(null)
+  const [mobilePane, setMobilePane] = useState<MobilePane>('calendar')
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [pending, setPending] = useState(false)
   const [anthropic, setAnthropic] = useState(false)
@@ -134,6 +136,10 @@ export default function App() {
     setSheet('topic')
   }
 
+  function openAgent() {
+    setMobilePane('agent')
+  }
+
   function loadSample() {
     if (topics.length > 0 && !window.confirm('Replace this calendar with the example?')) return
     const next = sampleState(today)
@@ -180,14 +186,32 @@ export default function App() {
             <button type="button" className={mode === 'week' ? 'is-on' : ''} onClick={() => setMode('week')}>Week</button>
           </div>
           <div className="nav-actions">
-            <button type="button" className="nav-link" onClick={() => setSheet('connect')}>Outlook & MCP</button>
-            <button type="button" className="nav-link" onClick={loadSample}>Example</button>
+            <button type="button" className="nav-link is-desktop" onClick={() => setSheet('connect')}>Outlook & MCP</button>
+            <button type="button" className="nav-link is-desktop" onClick={loadSample}>Example</button>
+            <button type="button" className="nav-link is-mobile" onClick={() => setSheet('more')}>More</button>
             <button type="button" className="btn-primary btn-small" onClick={() => setSheet('compose')}>New topic</button>
           </div>
         </div>
       </header>
 
-      <main className="product">
+      <nav className="mobile-tabs" aria-label="Main">
+        <button
+          type="button"
+          className={mobilePane === 'calendar' ? 'is-on' : ''}
+          onClick={() => setMobilePane('calendar')}
+        >
+          Calendar
+        </button>
+        <button
+          type="button"
+          className={mobilePane === 'agent' ? 'is-on' : ''}
+          onClick={openAgent}
+        >
+          Agent
+        </button>
+      </nav>
+
+      <main className="product" data-pane={mobilePane}>
         <CalendarBoard
           today={today}
           cursor={cursor}
@@ -220,6 +244,40 @@ export default function App() {
             onEvents={setEvents}
             onMcp={setMcpServers}
           />
+        </Sheet>
+      )}
+
+      {sheet === 'more' && (
+        <Sheet title="More" onClose={() => setSheet(null)}>
+          <div className="more-sheet">
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => setSheet('connect')}
+            >
+              Outlook & MCP
+            </button>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => {
+                setSheet(null)
+                loadSample()
+              }}
+            >
+              Load example
+            </button>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => {
+                setSheet(null)
+                setMobilePane('agent')
+              }}
+            >
+              Open agent
+            </button>
+          </div>
         </Sheet>
       )}
 
