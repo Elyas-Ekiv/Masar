@@ -310,13 +310,15 @@ export default function App() {
     )
   }
 
+  const overlayOpen = Boolean(focusStation) || pulseOpen || setupOpen
+
   return (
-    <div className="app is-product" ref={stageRef}>
+    <div className={`app is-product${overlayOpen ? ' is-overlay-open' : ''}`} ref={stageRef}>
       <header className="nav">
         <div className="nav-row">
           <div className="brand">
             <Logo />
-            <div>
+            <div className="brand-copy">
               <p className="brand-name">
                 <span className="brand-ar" lang="ar">مسار</span>
                 <span className="brand-en">Masar</span>
@@ -325,7 +327,7 @@ export default function App() {
             </div>
           </div>
           <div className="nav-actions">
-            <button type="button" className="nav-link" onClick={() => setMobilePane('integrations')}>Integrations</button>
+            <button type="button" className="nav-link is-desktop" onClick={() => setMobilePane('integrations')}>Integrations</button>
             <button type="button" className="nav-link" onClick={() => openSetup('edit')}>Setup</button>
             <button type="button" className="btn-secondary btn-small" disabled={busy || !plan} onClick={() => void onReplan()}>
               Replan

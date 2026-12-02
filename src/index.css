@@ -96,8 +96,19 @@ h1, h2, h3, p { margin: 0; }
 .mobile-tabs { display: none; }
 .nav-link.is-mobile { display: none; }
 .cal-dots { display: none; }
-.brand { display: flex; align-items: center; gap: 10px; }
-.logo { width: 34px; height: 34px; display: block; }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand-copy { min-width: 0; }
+.nav-sub {
+  margin: 4px 0 0;
+  color: var(--ink-soft);
+  font-size: 0.72rem;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 28ch;
+}
+.logo { width: 34px; height: 34px; display: block; flex-shrink: 0; }
 .brand-ar {
   font-family: "Noto Sans Arabic", "Syne", sans-serif;
   font-weight: 700;
@@ -1170,9 +1181,11 @@ input.title-input:not([type]) {
   }
   .product {
     display: block;
+    min-width: 0;
     min-height: 0;
     overflow: hidden;
   }
+  .product > * { min-width: 0; max-width: 100%; }
   .product[data-pane="calendar"] .agent,
   .product[data-pane="path"] .agent,
   .product[data-pane="path"] .integrations { display: none; }
@@ -1301,12 +1314,25 @@ input.title-input:not([type]) {
 @media (max-width: 640px) {
   .composer-row, .editor { grid-template-columns: 1fr; }
   .nav-actions { gap: 6px; }
-  .btn-small { padding: 10px 12px; }
+  .btn-small { padding: 10px 12px; min-height: 44px; }
   .nav-link.is-mobile { padding: 10px 8px; min-height: 44px; }
+  .nav-sub { display: none; }
+  .brand-name { font-size: 1.15rem; }
+  .shell { width: min(1120px, calc(100% - 24px)); }
   .agent { padding: 16px 14px max(16px, env(safe-area-inset-bottom)); }
   .agent h2 { font-size: 1.55rem; max-width: none; }
   .agent-form textarea { font-size: 16px; min-height: 72px; }
   .agent-form .btn-primary { width: 100%; min-height: 48px; }
+  .agent-form-actions {
+    width: 100%;
+    justify-content: stretch;
+  }
+  .agent-form-actions .btn-primary,
+  .attach-button,
+  .mic-button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
   .agent-suggest button { min-height: 48px; }
   .hit {
     grid-template-columns: 44px minmax(0, 1fr);
@@ -1318,15 +1344,177 @@ input.title-input:not([type]) {
     gap: 4px;
   }
   .log-row button { min-height: 40px; }
+  .path-lede,
+  .station-why,
+  .focus-run-why,
+  .next-hero-hint,
+  .trail-narrative {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .next-hero {
+    padding: 16px;
+    border-radius: 20px;
+    min-width: 0;
+  }
+  .next-hero h2 {
+    font-size: clamp(1.35rem, 7vw, 1.85rem);
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .next-hero-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+    width: 100%;
+  }
+  .next-hero-done { min-width: 0; width: 100%; }
+  .next-hero-materials {
+    grid-template-columns: 1fr;
+  }
+  .next-hero-materials a,
+  .material,
+  .focus-kit-card {
+    min-height: 44px;
+  }
+  .material-row,
+  .focus-kit-grid {
+    grid-template-columns: 1fr;
+  }
+  .path-map {
+    padding: 14px 12px 12px;
+    border-radius: 18px;
+  }
+  .path-map-svg {
+    width: 100%;
+    height: auto;
+    max-width: 100%;
+  }
+  .path-map-chip { max-width: 132px; }
+  .daily-pulse {
+    min-width: 0;
+    width: 100%;
+    padding: 12px;
+  }
+  .pulse-ring {
+    width: 64px;
+    height: 64px;
+  }
+  .empty-path { padding: 20px 16px; }
+  .station-body { padding: 14px 12px; }
+  .station h3 {
+    font-size: 1.15rem;
+    overflow-wrap: anywhere;
+  }
+  .station-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 8px;
+  }
+  .station-actions .btn-small { width: 100%; }
+  .focus-run {
+    padding:
+      max(12px, env(safe-area-inset-top))
+      max(12px, env(safe-area-inset-right))
+      max(12px, env(safe-area-inset-bottom))
+      max(12px, env(safe-area-inset-left));
+  }
+  .focus-run-core {
+    padding: 12px 4px;
+    gap: 12px;
+    align-content: start;
+  }
+  .focus-run-core h1 {
+    font-size: clamp(1.45rem, 7vw, 2rem);
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .focus-ring {
+    width: min(168px, 46vw);
+  }
+  .focus-ring strong {
+    font-size: clamp(1.6rem, 8vw, 2.1rem);
+  }
+  .focus-run-controls {
+    display: grid;
+    grid-template-columns: 1fr;
+    width: min(320px, 100%);
+  }
+  .focus-run-controls .btn-primary,
+  .focus-run-controls .btn-secondary {
+    width: 100%;
+    min-height: 48px;
+  }
+  .focus-run-kit {
+    padding: 12px;
+    border-radius: 18px;
+  }
+  .path-pulse {
+    align-items: end;
+    padding:
+      max(12px, env(safe-area-inset-top))
+      12px
+      max(12px, env(safe-area-inset-bottom));
+  }
+  .path-pulse-card {
+    width: 100%;
+    max-height: min(92dvh, 920px);
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
+    border-radius: 22px 22px 12px 12px;
+    padding: 18px 16px max(16px, env(safe-area-inset-bottom));
+  }
+  .path-pulse-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .path-pulse-actions .btn-primary,
+  .path-pulse-actions .btn-secondary,
+  .pulse-feel {
+    width: 100%;
+    min-height: 48px;
+  }
+  .fork-way { min-height: 88px; }
+  .trail-print {
+    width: 100%;
+    min-height: 44px;
+  }
+  .integrations-grid {
+    grid-template-columns: 1fr;
+  }
+  .integrations { padding-inline: 12px; }
+  .walk-nav {
+    flex-wrap: wrap;
+  }
+  .walk-nav .btn-primary,
+  .walk-nav .btn-secondary {
+    flex: 1 1 auto;
+    min-height: 48px;
+  }
+  .toast {
+    bottom: max(96px, calc(env(safe-area-inset-bottom) + 80px));
+    left: 12px;
+    right: 12px;
+    transform: none;
+    max-width: none;
+  }
+  .app.is-overlay-open .toast {
+    bottom: max(20px, env(safe-area-inset-bottom));
+  }
 }
 
 @media (max-width: 380px) {
   .brand-name { font-size: 1.1rem; }
+  .brand-en { display: none; }
   .mode-toggle button { padding: 6px 10px; font-size: 0.82rem; }
   .calendar h1 { font-size: 1.7rem; }
   .cal-grid.is-month .cal-day { min-height: 48px; padding: 4px 2px; }
   .cal-grid.is-month .cal-day header strong { font-size: 0.82rem; }
   .week-nav button { min-width: 40px; padding: 8px; }
+  .nav-actions .btn-secondary { display: none; }
+  .mobile-tabs button { padding: 10px 6px; font-size: 0.86rem; }
+  .focus-ring { width: min(148px, 42vw); }
+  .day-chip { width: 84px; }
+  .path-map-chip { max-width: 118px; padding: 8px 10px; }
 }
 
 @media (min-width: 961px) and (max-width: 1200px) {
@@ -2154,6 +2342,10 @@ input.title-input:not([type]) {
   position: fixed;
   inset: 0;
   z-index: 80;
+  width: 100%;
+  height: 100dvh;
+  height: 100svh;
+  max-height: 100dvh;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   padding:
@@ -2166,6 +2358,8 @@ input.title-input:not([type]) {
     radial-gradient(640px 480px at 12% 100%, rgba(15, 118, 110, 0.18), transparent 55%),
     linear-gradient(180deg, #f7fbfc 0%, #e7eef2 55%, #d8e4ea 100%);
   overflow: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
 }
 .focus-run-glow {
   position: absolute;
@@ -2459,6 +2653,8 @@ input.title-input:not([type]) {
 
 @media (max-width: 960px) {
   .app.is-product { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+  .app.is-overlay-open { padding-bottom: env(safe-area-inset-bottom); }
+  .app.is-overlay-open .mobile-sticky { display: none; }
   .mobile-sticky {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto auto;
@@ -2480,8 +2676,82 @@ input.title-input:not([type]) {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    min-width: 0;
+  }
+  .mobile-sticky .btn-small {
+    min-height: 44px;
+    min-width: 64px;
+  }
+  .nav-row {
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .nav-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: 100%;
+  }
+  .nav-sub { max-width: 18ch; }
+  .calendar.path-panel,
+  .integrations {
+    padding-bottom: max(28px, env(safe-area-inset-bottom));
   }
   .next-hero-main { align-items: start; }
+  .next-hero-actions {
+    width: 100%;
+  }
+  .next-hero-actions .btn-primary,
+  .next-hero-actions .btn-secondary {
+    flex: 1 1 auto;
+    min-height: 44px;
+  }
+  .day-strip {
+    margin-inline: -4px;
+    padding-inline: 4px;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+  }
+  .day-chip {
+    scroll-snap-align: start;
+    min-height: 88px;
+  }
+  .path-map {
+    min-width: 0;
+    overflow: hidden;
+  }
+  .path-map-legend {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+  }
+  .path-map-chip {
+    flex: 0 0 auto;
+    max-width: 150px;
+    min-height: 44px;
+    scroll-snap-align: start;
+  }
+  .path-map-chip strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .agent-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .walk-progress {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .focus-run-bar .nav-link {
+    min-height: 44px;
+    min-width: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
 }
 
 /* —— Trail memory —— */
@@ -2795,14 +3065,14 @@ input.title-input:not([type]) {
 }
 
 @media (max-width: 720px) {
-  .station-stack { padding-left: 0; }
+  .station-stack { padding-left: 0; min-width: 0; }
   .station-stack::before { left: 17px; }
-  .station { grid-template-columns: 34px minmax(0, 1fr); gap: 8px; }
+  .station { grid-template-columns: 34px minmax(0, 1fr); gap: 8px; min-width: 0; }
   .station-step { width: 30px; height: 30px; font-size: 0.85rem; }
   .station-top { flex-direction: column; align-items: stretch; }
   .station-actions { width: 100%; }
   .station-actions .btn-small { flex: 1; }
-  .station-check { width: 44px; height: 44px; }
+  .station-check { width: 44px; height: 44px; flex-shrink: 0; }
   .daily-pulse {
     flex-direction: row;
     width: 100%;
@@ -2823,5 +3093,23 @@ input.title-input:not([type]) {
     width: 2px;
     height: 12px;
     margin: 0 0 0 23px;
+  }
+  .path-section,
+  .day-path,
+  .next-hero,
+  .path-map,
+  .trail-memory,
+  .station-fork,
+  .close-day-row {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .close-day-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .close-day-btn {
+    width: 100%;
+    min-height: 44px;
   }
 }
