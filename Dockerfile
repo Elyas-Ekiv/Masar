@@ -7,7 +7,7 @@ RUN npm ci
 
 COPY . .
 ENV DATABASE_URL="file:/data/masar.db"
-RUN npx prisma generate && npm run build
+RUN npm run build
 
 ENV NODE_ENV=production
 ENV HOST=0.0.0.0

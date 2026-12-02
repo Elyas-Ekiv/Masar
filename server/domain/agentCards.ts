@@ -157,7 +157,10 @@ export function materialsCards(
   }
 }
 
-export function materialCardsFromStations(stations: Station[], topicHint?: string): AgentCard | null {
+export function materialCardsFromStations(
+  stations: Station[],
+  topicHint?: string,
+): Extract<AgentCard, { type: 'materials' }> | null {
   const match = topicHint
     ? stations.find((s) => s.topic.title.toLowerCase().includes(topicHint.toLowerCase()))
     : stations.find((s) => s.status === 'planned' && s.materials.length > 0)

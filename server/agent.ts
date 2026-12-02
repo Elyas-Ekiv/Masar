@@ -164,22 +164,19 @@ async function templateAgent(text: string): Promise<AgentResult> {
       blurb: string
       source: string
     }[]
-    const cards = materialsCards(topic, result)
-    const boot = await getBootstrap()
-    const fromStation = materialCardsFromStations(boot.plan?.stations ?? [], topic)
-    const first = cards.cards[0]
-    if (
-      fromStation?.type === 'materials'
-      && first?.type === 'materials'
-      && first.items.length === 0
-    ) {
+    const matched = materialsCards(topic, result)
+    if (matched.cards.some((card) => card.type === 'materials' && card.items.length > 0)) {
+      return { ...matched, refresh: false }
+    }
+    const fromStation = materialCardsFromStations((await getBootstrap()).plan?.stations ?? [], topic)
+    if (fromStation) {
       return {
         message: `Materials already on your path for ${fromStation.topic}.`,
         cards: [fromStation],
         refresh: false,
       }
     }
-    return { ...cards, refresh: false }
+    return { ...matched, refresh: false }
   }
   if (/generate|build|create.*(path|plan)|schedule|study path/.test(lower)) {
     await runAllowlistedTool('generate_plan', {})
