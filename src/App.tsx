@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { AssistantRail } from './components/AssistantRail.tsx'
 import { DayStrip } from './components/DayStrip.tsx'
 import { Logo } from './components/Icons.tsx'
+import { IntegrationsPanel } from './components/IntegrationsPanel.tsx'
 import { NextUpHero } from './components/NextUpHero.tsx'
 import { SetupWalkthrough } from './components/SetupWalkthrough.tsx'
 import { StationCard } from './components/StationCard.tsx'
@@ -20,7 +21,7 @@ import {
 import { formatDay, formatDayLong, formatMinutes, todayISO } from './lib/format.ts'
 import type { AgentAttachment, ChatMessage, Plan } from './types.ts'
 
-type MobilePane = 'path' | 'assistant'
+type MobilePane = 'path' | 'assistant' | 'integrations'
 
 export default function App() {
   const stageRef = useRef<HTMLDivElement>(null)
@@ -230,6 +231,7 @@ export default function App() {
             </div>
           </div>
           <div className="nav-actions">
+            <button type="button" className="nav-link" onClick={() => setMobilePane('integrations')}>Integrations</button>
             <button type="button" className="nav-link" onClick={() => openSetup('edit')}>Setup</button>
             <button type="button" className="btn-secondary btn-small" disabled={busy || !plan} onClick={() => void onReplan()}>
               Replan
@@ -244,9 +246,11 @@ export default function App() {
       <nav className="mobile-tabs" aria-label="Main">
         <button type="button" className={mobilePane === 'path' ? 'is-on' : ''} onClick={() => setMobilePane('path')}>Today</button>
         <button type="button" className={mobilePane === 'assistant' ? 'is-on' : ''} onClick={() => setMobilePane('assistant')}>Assistant</button>
+        <button type="button" className={mobilePane === 'integrations' ? 'is-on' : ''} onClick={() => setMobilePane('integrations')}>Apps</button>
       </nav>
 
       <main className="product" data-pane={mobilePane}>
+        <IntegrationsPanel onToast={setToast} />
         <section className="calendar path-panel">
           <div className="calendar-aura" aria-hidden="true" />
           <header className="calendar-head">

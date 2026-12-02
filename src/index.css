@@ -209,6 +209,93 @@ h1, h2, h3, p { margin: 0; }
   position: relative;
   z-index: 1;
 }
+.product .integrations { display: none; }
+.product[data-pane="integrations"] {
+  grid-template-columns: 1fr;
+}
+.product[data-pane="integrations"] .calendar,
+.product[data-pane="integrations"] .agent { display: none; }
+.product[data-pane="integrations"] .integrations { display: block; }
+
+.integrations {
+  min-width: 0;
+  overflow: auto;
+  padding: 8px 24px 40px;
+}
+.integrations-head {
+  margin-bottom: 22px;
+  max-width: 40rem;
+}
+.integrations-head h1 {
+  font-family: var(--display);
+  font-size: clamp(2.2rem, 5vw, 3.4rem);
+  letter-spacing: -0.05em;
+  line-height: 0.95;
+  margin-top: 6px;
+}
+.integrations-group {
+  margin-top: 22px;
+  display: grid;
+  gap: 12px;
+}
+.integrations-group h2 {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--ink-soft);
+}
+.integrations-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+.integration-card {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 10px 28px rgba(21, 32, 40, 0.05);
+}
+.integration-card.is-connected {
+  border-color: rgba(15, 118, 110, 0.4);
+  background: linear-gradient(160deg, rgba(15, 118, 110, 0.08), transparent 55%), #fff;
+}
+.integration-top {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.integration-mark {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.85rem;
+  flex-shrink: 0;
+}
+.integration-card h3 {
+  font-family: var(--display);
+  font-size: 1.1rem;
+  letter-spacing: -0.02em;
+}
+.integration-status {
+  margin-top: 2px;
+  font-size: 0.75rem;
+  color: var(--cyan);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.integration-blurb {
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+.integration-card .btn-small { justify-self: start; }
 
 .calendar {
   position: relative;
@@ -1059,7 +1146,7 @@ input.title-input:not([type]) {
   .brand-name { font-size: 1.25rem; }
   .mobile-tabs {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr 1fr 1fr;
     gap: 6px;
     width: min(1600px, calc(100% - 20px));
     margin: 0 auto 8px;
@@ -1087,9 +1174,14 @@ input.title-input:not([type]) {
     overflow: hidden;
   }
   .product[data-pane="calendar"] .agent,
-  .product[data-pane="path"] .agent { display: none; }
+  .product[data-pane="path"] .agent,
+  .product[data-pane="path"] .integrations { display: none; }
   .product[data-pane="agent"] .calendar,
-  .product[data-pane="assistant"] .calendar { display: none; }
+  .product[data-pane="assistant"] .calendar,
+  .product[data-pane="assistant"] .integrations { display: none; }
+  .product[data-pane="integrations"] .calendar,
+  .product[data-pane="integrations"] .agent { display: none; }
+  .product[data-pane="integrations"] .integrations { display: block; }
   .calendar,
   .agent {
     height: 100%;
