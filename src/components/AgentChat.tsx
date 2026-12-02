@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { ChatMessage } from '../types.ts'
+import { MagneticButton } from './MagneticButton.tsx'
 
 type AgentChatProps = {
   messages: ChatMessage[]
@@ -19,7 +20,7 @@ export function AgentChat({ messages, pending, anthropic, onSend }: AgentChatPro
   const endRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: 'end' })
+    endRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
   }, [messages, pending])
 
   function submit(event: FormEvent) {
@@ -32,6 +33,7 @@ export function AgentChat({ messages, pending, anthropic, onSend }: AgentChatPro
 
   return (
     <aside className="agent" aria-label="Masar agent">
+      <div className="agent-glow" aria-hidden="true" />
       <header className="agent-head">
         <p className="eyebrow">Masar</p>
         <h2>Tell me when you can study.</h2>
@@ -70,9 +72,13 @@ export function AgentChat({ messages, pending, anthropic, onSend }: AgentChatPro
           }}
           placeholder="Tuesday 90 minutes. The essay matters most."
         />
-        <button className="btn-primary btn-small" type="submit" disabled={pending || !text.trim()}>
+        <MagneticButton
+          className="btn-primary btn-small"
+          type="submit"
+          disabled={pending || !text.trim()}
+        >
           Send
-        </button>
+        </MagneticButton>
       </form>
     </aside>
   )

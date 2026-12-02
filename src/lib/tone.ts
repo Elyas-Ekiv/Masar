@@ -1,9 +1,9 @@
 const TONES = [
-  { bg: '#e7f2ec', ink: '#0a4a39', bar: '#0e6b52' },
-  { bg: '#f6ebe3', ink: '#7a3424', bar: '#9d3b28' },
-  { bg: '#f4efe0', ink: '#6a4a12', bar: '#c4a15a' },
-  { bg: '#e8eef6', ink: '#2c4a6e', bar: '#3d5a80' },
-  { bg: '#eee8f3', ink: '#4d3a62', bar: '#6b4c7a' },
+  { bg: 'rgba(214, 255, 63, 0.16)', ink: '#e8ff8a', bar: '#d6ff3f' },
+  { bg: 'rgba(94, 234, 212, 0.14)', ink: '#9ff5e4', bar: '#5eead4' },
+  { bg: 'rgba(251, 146, 60, 0.16)', ink: '#fdba74', bar: '#fb923c' },
+  { bg: 'rgba(125, 211, 252, 0.14)', ink: '#bae6fd', bar: '#7dd3fc' },
+  { bg: 'rgba(244, 114, 182, 0.14)', ink: '#f9a8d4', bar: '#f472b6' },
 ] as const
 
 export function topicTone(id: string) {

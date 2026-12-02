@@ -6,6 +6,7 @@ import { Logo } from './components/Icons.tsx'
 import { ResourcePanel } from './components/ResourcePanel.tsx'
 import { Sheet } from './components/Sheet.tsx'
 import { TopicComposer } from './components/TopicComposer.tsx'
+import { useStageIntro } from './hooks/useMotion.ts'
 import { agentHealth, sendAgent } from './lib/agent.ts'
 import { setOutlookClientId } from './lib/outlook.ts'
 import { todayISO } from './lib/dates.ts'
@@ -20,7 +21,9 @@ type CalMode = 'month' | 'week'
 
 export default function App() {
   const today = todayISO()
+  const stageRef = useRef<HTMLDivElement>(null)
   const titleRef = useRef<HTMLInputElement>(null)
+  useStageIntro(stageRef)
   const [stored] = useState(() => loadState())
   const [topics, setTopics] = useState<Topic[]>(() => stored?.topics ?? [])
   const [logs, setLogs] = useState<StudyLog[]>(() => stored?.logs ?? [])
@@ -165,7 +168,7 @@ export default function App() {
   }
 
   return (
-    <div className="app is-product">
+    <div className="app is-product" ref={stageRef}>
       <header className="nav">
         <div className="nav-row">
           <div className="brand">

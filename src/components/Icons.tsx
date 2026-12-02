@@ -1,15 +1,15 @@
 export function Logo() {
   return (
     <svg className="logo" viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="9" fill="currentColor" />
+      <rect width="32" height="32" rx="9" fill="#12141a" stroke="#d6ff3f" strokeWidth="1.2" />
       <path
         d="M6.5 23c5-.8 7.2-8.6 10.6-8.6 2.4 0 3.6 4.2 8.4 3.2"
         fill="none"
-        stroke="#f4efe6"
+        stroke="#d6ff3f"
         strokeWidth="2"
         strokeLinecap="round"
       />
-      <circle cx="24.2" cy="9.2" r="2" fill="#e7c56a" />
+      <circle cx="24.2" cy="9.2" r="2" fill="#5eead4" />
     </svg>
   )
 }

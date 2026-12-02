@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import { useRef, type CSSProperties } from 'react'
 import {
   formatMonthDay,
   formatWeekday,
@@ -8,6 +8,7 @@ import {
   weekDates,
   weekTitle,
 } from '../lib/dates.ts'
+import { usePointerField } from '../hooks/useMotion.ts'
 import { topicTone } from '../lib/tone.ts'
 import type { CalendarEvent, Session, Topic } from '../types.ts'
 
@@ -39,13 +40,23 @@ export function CalendarBoard({
   onOpen,
 }: CalendarBoardProps) {
   const days = mode === 'month' ? monthGrid(cursor) : weekDates(today, weekOffset)
+  const title = mode === 'month' ? monthTitle(cursor) : weekTitle(weekOffset, days[0] ?? today)
+  const gridRef = useRef<HTMLDivElement>(null)
+  usePointerField(gridRef)
 
   return (
     <section className="calendar" aria-label="Study calendar">
+      <div className="calendar-aura" aria-hidden="true" />
       <header className="calendar-head">
         <div>
           <p className="eyebrow">{mode === 'month' ? 'Calendar' : 'This week'}</p>
-          <h1>{mode === 'month' ? monthTitle(cursor) : weekTitle(weekOffset, days[0] ?? today)}</h1>
+          <h1 className="title-mask" key={title}>
+            {title.split(' ').map((word) => (
+              <span key={`${title}-${word}`}>
+                <span>{word}</span>
+              </span>
+            ))}
+          </h1>
         </div>
         <div className="week-nav">
           <button
@@ -78,7 +89,10 @@ export function CalendarBoard({
         </div>
       </header>
 
-      <div className={mode === 'month' ? 'cal-grid is-month' : 'cal-grid is-week'}>
+      <div
+        ref={gridRef}
+        className={mode === 'month' ? 'cal-grid is-month' : 'cal-grid is-week'}
+      >
         {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((name) => (
           <p key={name} className="cal-dow">{name}</p>
         ))}
