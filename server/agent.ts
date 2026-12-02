@@ -45,11 +45,15 @@ export async function runAgent(input: AgentRequest): Promise<AgentResult> {
   for (let round = 0; round < 4; round += 1) {
     const response = await client.messages.create({
       model,
-      max_tokens: 500,
-      system: `You are Masar, a daily study-path companion.
-Today is ${todayISO()}. Student: ${boot.student.name}.
-The UI renders structured cards (days, times, material links). Your text must be ONE short sentence only — never list dates, stations, or URLs in prose. Call tools; the app paints the data.
-Only use allowlisted tools. Never invent URLs or schedule slots.`,
+      max_tokens: 900,
+      system: `You are Masar, a friendly daily study companion for ${boot.student.name}.
+Today is ${todayISO()}. Horizon ${boot.student.horizonDays}d. Block ${boot.student.blockMinutes}m.
+Topics: ${boot.student.topics.map((t) => `${t.title} (mastery ${t.mastery}, due ${t.deadline}, weight ${t.weight})`).join('; ') || 'none'}.
+Open stations: ${boot.plan?.stations.filter((s) => s.status === 'planned').length ?? 0}.
+
+Answer freely: motivation, how to study a topic, what to do tonight, deadlines, mastery advice, or casual questions about the path.
+When the user needs schedule/data changes or catalog links, call allowlisted tools — never invent URLs or stations.
+Keep replies conversational (2–5 short sentences). The UI may also show structured cards.`,
       tools,
       messages,
     })
@@ -62,11 +66,10 @@ Only use allowlisted tools. Never invent URLs or schedule slots.`,
       .trim()
 
     if (toolUses.length === 0 || response.stop_reason === 'end_turn') {
-      const cards = await cardsFromToolHistory(toolNames, collected, latest)
-      const fallback = pathOverviewCards(await getBootstrap())
+      const cards = toolNames.length ? await cardsFromToolHistory(toolNames, collected, latest) : undefined
       return {
-        message: shorten(text) || fallback.message,
-        cards: cards.length ? cards : fallback.cards,
+        message: text || 'Happy to help — ask about today, a topic, or say replan.',
+        cards,
         refresh,
       }
     }
@@ -117,22 +120,19 @@ async function cardsFromToolHistory(names: string[], results: unknown[], latest:
   return pathOverviewCards(boot).cards
 }
 
-function shorten(text: string): string {
-  if (!text) return ''
-  const first = text.split(/\n+/)[0]?.trim() ?? ''
-  return first.length > 160 ? `${first.slice(0, 157)}…` : first
-}
-
 async function templateAgent(text: string): Promise<AgentResult> {
   const lower = text.toLowerCase()
+  const boot = await getBootstrap()
+
   if (/replan|redistribut/.test(lower)) {
     await runAllowlistedTool('replan', {})
-    const boot = await getBootstrap()
-    return { ...shortPathCards(boot, 'Replanned — remaining work redistributed with fresh materials.'), refresh: true }
+    return { ...shortPathCards(await getBootstrap(), 'Replanned — remaining work redistributed with fresh materials.'), refresh: true }
   }
-  if (/left|today|what.*(do|next)|remaining|progress|explain|summary|what.*(plan|path)|why.*(station|path)/.test(lower)) {
-    return { ...pathOverviewCards(await getBootstrap()), refresh: false }
+
+  if (/left|today|what.*(do|next)|remaining|progress|explain|summary|what.*(plan|path)|why.*(station|path)|show.*(plan|path|week)/.test(lower)) {
+    return { ...pathOverviewCards(boot), refresh: false }
   }
+
   if (/\badd\b/.test(lower) && /topic|subject|course|class/.test(lower)) {
     const titleMatch = text.match(/["“](.+?)["”]/)
       ?? text.match(/\badd(?:\s+(?:a|the))?\s+topic\s+(.+?)(?:\s+due|\s+by|\s+weight|$)/i)
@@ -142,20 +142,19 @@ async function templateAgent(text: string): Promise<AgentResult> {
       .slice(0, 80)
     if (!title) {
       return {
-        message: 'Name the subject to add.',
-        cards: [{ type: 'actions', items: [{ label: 'Example', prompt: 'Add topic Statistics due 2026-12-20' }] }],
+        message: 'Name the subject to add — e.g. “Add topic Statistics due 2026-12-20”.',
+        cards: [{ type: 'actions', items: [{ label: 'Example add', prompt: 'Add topic Statistics due 2026-12-20' }] }],
       }
     }
     const deadlineMatch = text.match(/\b(20\d{2}-\d{2}-\d{2})\b/)
-    const boot = await getBootstrap()
     const deadline = deadlineMatch?.[1] ?? boot.student.topics[0]?.deadline ?? todayISO()
     await runAllowlistedTool('upsert_topic', { title, mastery: 40, deadline, weight: 5 })
-    const after = await getBootstrap()
-    if (!after.plan) await runAllowlistedTool('generate_plan', {})
+    if (!(await getBootstrap()).plan) await runAllowlistedTool('generate_plan', {})
     return { ...shortPathCards(await getBootstrap(), `Added “${title}” to the path.`), refresh: true }
   }
-  if (/resource|material|reading|video|practice|find/.test(lower)) {
-    const topic = text.replace(/.*\b(?:for|about)\s+/i, '').trim() || 'organic'
+
+  if (/resource|material|reading|video|practice|find|link|watch|read about/.test(lower)) {
+    const topic = text.replace(/.*\b(?:for|about)\s+/i, '').trim() || boot.student.topics[0]?.title || 'organic'
     const result = await runAllowlistedTool('find_resources', { topic }) as {
       catalogItemId: string
       title: string
@@ -168,7 +167,7 @@ async function templateAgent(text: string): Promise<AgentResult> {
     if (matched.cards.some((card) => card.type === 'materials' && card.items.length > 0)) {
       return { ...matched, refresh: false }
     }
-    const fromStation = materialCardsFromStations((await getBootstrap()).plan?.stations ?? [], topic)
+    const fromStation = materialCardsFromStations(boot.plan?.stations ?? [], topic)
     if (fromStation) {
       return {
         message: `Materials already on your path for ${fromStation.topic}.`,
@@ -178,18 +177,71 @@ async function templateAgent(text: string): Promise<AgentResult> {
     }
     return { ...matched, refresh: false }
   }
+
   if (/generate|build|create.*(path|plan)|schedule|study path/.test(lower)) {
     await runAllowlistedTool('generate_plan', {})
     return { ...shortPathCards(await getBootstrap(), 'Path built for this week.'), refresh: true }
   }
+
+  // Free-form help without forcing a tool dump.
+  const openToday = boot.plan?.stations.filter((s) => s.date === todayISO() && s.status === 'planned') ?? []
+  const topics = boot.student.topics.map((t) => t.title).join(', ') || 'no topics yet'
+  const next = openToday[0]
+
+  if (/how|should|advice|tip|focus|priority|hard|stuck|motivat|tired|help|hello|hi\b|hey|thanks|who|what are you/.test(lower)) {
+    const lines = [
+      next
+        ? `I’d start with ${next.topic.title} (${next.minutes}m) — it’s next on today’s path.`
+        : openToday.length === 0
+          ? 'Today looks clear. Peek at Coming up, or replan if you skipped earlier.'
+          : `You still have ${openToday.length} open block(s) today.`,
+      `You’re tracking: ${topics}.`,
+      /motivat|tired|stuck/.test(lower)
+        ? 'Do one short block, mark it done, then decide if you continue — momentum beats perfect plans.'
+        : 'Ask me for materials on a topic, to replan, or what’s left today — or just tell me how the week feels.',
+    ]
+    return {
+      message: lines.join(' '),
+      cards: [
+        {
+          type: 'actions',
+          items: [
+            { label: 'What’s left today?', prompt: 'What’s left on today’s path?' },
+            ...(boot.student.topics[0]
+              ? [{ label: `Materials · ${boot.student.topics[0].title}`, prompt: `Find resources for ${boot.student.topics[0].title}` }]
+              : []),
+            { label: 'Replan', prompt: 'I skipped some stations — replan' },
+            { label: 'Build path', prompt: 'Generate my study path for this week' },
+          ],
+        },
+      ],
+    }
+  }
+
+  // Deadline / mastery style questions
+  if (/due|deadline|mastery|weight|topic/.test(lower)) {
+    const list = boot.student.topics
+      .map((t) => `${t.title}: due ${t.deadline}, mastery ${t.mastery}%, priority ${t.weight}/10`)
+      .join(' · ')
+    return {
+      message: list
+        ? `Here’s your topic load: ${list}. Want materials for one of them, or a replan?`
+        : 'No topics yet — open Setup and add a subject, or ask me to add one.',
+      cards: pathOverviewCards(boot).cards,
+    }
+  }
+
   return {
-    message: 'Ask what’s left today, find materials, or replan — Generate / Skip / Replan always work without chat.',
+    message: next
+      ? `Next up is ${next.topic.title} for ${next.minutes}m. I can also find materials, replan, explain the week, or talk through how to study — ask anything.`
+      : 'Ask anything about your path — what’s left, study tips, materials, deadlines, or say replan. Generate / Skip / Replan buttons always work without chat.',
     cards: [
       {
         type: 'actions',
         items: [
           { label: 'What’s left today?', prompt: 'What’s left on today’s path?' },
-          { label: 'Find organic materials', prompt: 'Find resources for organic chemistry' },
+          { label: 'Study tip for tonight', prompt: 'I’m tired — what should I focus on tonight?' },
+          { label: 'Find materials', prompt: `Find resources for ${boot.student.topics[0]?.title ?? 'organic chemistry'}` },
           { label: 'Replan', prompt: 'I skipped last night — replan' },
         ],
       },

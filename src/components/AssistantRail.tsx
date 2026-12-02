@@ -12,9 +12,9 @@ type AssistantRailProps = {
 
 const SUGGESTIONS = [
   'What’s left on today’s path?',
+  'I’m tired — what should I focus on tonight?',
   'Find resources for organic chemistry',
-  'I skipped last night — replan',
-  'Explain why these stations are here',
+  'How should I study modernism this week?',
 ]
 
 export function AssistantRail({ messages, pending, anthropic, onSend }: AssistantRailProps) {
@@ -81,7 +81,7 @@ export function AssistantRail({ messages, pending, anthropic, onSend }: Assistan
               submit(event)
             }
           }}
-          placeholder="What’s left today? Replan? Find a reading?"
+          placeholder="Ask anything — tonight’s focus, materials, deadlines…"
         />
         <MagneticButton className="btn-primary btn-small" type="submit" disabled={pending || !text.trim()}>
           Send

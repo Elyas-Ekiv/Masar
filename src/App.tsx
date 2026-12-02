@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { AssistantRail } from './components/AssistantRail.tsx'
 import { DayStrip } from './components/DayStrip.tsx'
 import { Logo } from './components/Icons.tsx'
+import { NextUpHero } from './components/NextUpHero.tsx'
 import { ProfileDrawer } from './components/ProfileDrawer.tsx'
 import { StationCard } from './components/StationCard.tsx'
 import { useStageIntro } from './hooks/useMotion.ts'
@@ -17,7 +18,7 @@ import {
   saveTopic,
 } from './lib/api.ts'
 import { formatDay, formatDayLong, formatMinutes, todayISO } from './lib/format.ts'
-import type { Bootstrap, ChatMessage, Plan } from './types.ts'
+import type { ChatMessage, Plan } from './types.ts'
 
 type MobilePane = 'path' | 'assistant'
 
@@ -27,7 +28,7 @@ export default function App() {
   const dayRefs = useRef<Record<string, HTMLElement | null>>({})
   useStageIntro(stageRef)
   const today = todayISO()
-  const [boot, setBoot] = useState<Bootstrap | null>(null)
+  const [boot, setBoot] = useState<Awaited<ReturnType<typeof fetchBootstrap>> | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
@@ -35,6 +36,8 @@ export default function App() {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [pending, setPending] = useState(false)
   const [anthropic, setAnthropic] = useState(false)
+  const [toast, setToast] = useState('')
+  const [pulse, setPulse] = useState(false)
 
   const reload = useCallback(async () => {
     const next = await fetchBootstrap()
@@ -47,6 +50,12 @@ export default function App() {
     void health().then((h) => setAnthropic(h.anthropic)).catch(() => setAnthropic(false))
   }, [reload])
 
+  useEffect(() => {
+    if (!toast) return
+    const id = window.setTimeout(() => setToast(''), 2600)
+    return () => window.clearTimeout(id)
+  }, [toast])
+
   const student = boot?.student
   const plan = boot?.plan
   const stations = plan?.stations ?? []
@@ -54,11 +63,18 @@ export default function App() {
     () => stations.filter((station) => station.date === today),
     [stations, today],
   )
+  const todayOpen = useMemo(
+    () => todayStations.filter((station) => station.status === 'planned'),
+    [todayStations],
+  )
+  const todayFinished = useMemo(
+    () => todayStations.filter((station) => station.status !== 'planned'),
+    [todayStations],
+  )
   const later = useMemo(() => {
     const map = new Map<string, typeof stations>()
     for (const station of stations) {
-      if (station.date === today) continue
-      if (station.date < today) continue
+      if (station.date <= today) continue
       const list = map.get(station.date) ?? []
       list.push(station)
       map.set(station.date, list)
@@ -72,11 +88,12 @@ export default function App() {
   const openCount = stations.filter((station) => station.status === 'planned').length
   const doneCount = stations.filter((station) => station.status === 'done').length
   const skippedCount = stations.filter((station) => station.status === 'skipped').length
-  const todayOpen = todayStations.filter((station) => station.status === 'planned')
-  const todayDone = todayStations.filter((station) => station.status === 'done').length
   const todayMinutesLeft = todayOpen.reduce((sum, station) => sum + station.minutes, 0)
+  const weeklyMinutes = (student?.availability ?? []).reduce((sum, n) => sum + n, 0)
   const progress = stations.length === 0 ? 0 : Math.round((doneCount / stations.length) * 100)
   const nextUp = todayOpen[0] ?? overdue[0] ?? later.flatMap(([, list]) => list).find((s) => s.status === 'planned')
+  const restToday = todayOpen.filter((station) => station.id !== nextUp?.id)
+  const nextLaterDate = later[0]?.[0]
 
   async function withBusy(action: () => Promise<void>) {
     setBusy(true)
@@ -99,6 +116,7 @@ export default function App() {
       const { plan: next } = await generatePlan()
       applyPlan(next)
       await reload()
+      setToast('Path built for the week.')
     })
   }
 
@@ -107,14 +125,26 @@ export default function App() {
       const { plan: next } = await replanPath()
       applyPlan(next)
       await reload()
+      setToast('Path replanned.')
     })
   }
 
   async function onCheck(stationId: string, status: 'done' | 'skipped' | 'planned') {
+    const target = stations.find((station) => station.id === stationId)
     await withBusy(async () => {
       const { plan: next } = await checkIn(stationId, status)
       applyPlan(next)
-      await reload()
+      const refreshed = await reload()
+      if (status === 'done' || status === 'skipped') {
+        const left = refreshed.plan?.stations.filter((s) => s.status === 'planned' && s.date === today).length ?? 0
+        setToast(
+          status === 'done'
+            ? `${target?.topic.title ?? 'Station'} checked off · ${left} left today`
+            : `${target?.topic.title ?? 'Station'} skipped · ${left} left today`,
+        )
+        setPulse(true)
+        window.setTimeout(() => setPulse(false), 700)
+      }
     })
   }
 
@@ -201,11 +231,10 @@ export default function App() {
                 <span><span>{formatDayLong(today)}</span></span>
               </h1>
               <p className="path-lede">
-                Track what’s left, check stations off as you go, and open the reading, video, or practice attached to each block.
-                When life slips, replan — the path redistributes remaining work.
+                Check stations off as you go. Materials sit on each block. Replan when life slips.
               </p>
             </div>
-            <div className="daily-pulse" aria-label="Today’s progress">
+            <div className={`daily-pulse${pulse ? ' is-pulse' : ''}`} aria-label="Today’s progress">
               <div className="pulse-ring" style={{ '--progress': `${progress}%` } as CSSProperties}>
                 <strong>{progress}%</strong>
                 <span>week</span>
@@ -216,22 +245,16 @@ export default function App() {
                     <p>
                       {todayOpen.length === 0
                         ? todayStations.length === 0
-                          ? 'Nothing timed for today — peek ahead or replan missed work.'
-                          : 'Today’s stations are clear. Nice.'
+                          ? 'Nothing timed for today.'
+                          : 'Today is clear. Nice.'
                         : `${todayOpen.length} left today · ${formatMinutes(todayMinutesLeft)}`}
                     </p>
                     <p className="quiet">
                       {doneCount} done · {openCount} open · {skippedCount} skipped
-                      {todayDone > 0 ? ` · ${todayDone} finished today` : ''}
                     </p>
-                    {nextUp && (
-                      <p className="next-up">
-                        Next up: <strong>{nextUp.topic.title}</strong> ({formatMinutes(nextUp.minutes)})
-                      </p>
-                    )}
                   </>
                 ) : (
-                  <p>Build this week’s path from your topics, deadlines, and free evenings.</p>
+                  <p>Build this week’s path from your topics and free evenings.</p>
                 )}
               </div>
             </div>
@@ -243,9 +266,14 @@ export default function App() {
             <div className="empty-path">
               <h2>Start today’s مسار</h2>
               <p className="quiet">
-                Masar turns your topics into timed stations and attaches curated materials to each one.
-                Open it daily to check in, skip what you can’t do, and replan when the week shifts.
+                {student.topics.length} topics · ~{formatMinutes(weeklyMinutes)} free each week.
+                Build timed stations with curated readings, videos, and practice.
               </p>
+              <div className="empty-topics">
+                {student.topics.map((topic) => (
+                  <span key={topic.id}>{topic.title} · due {topic.deadline}</span>
+                ))}
+              </div>
               <button type="button" className="btn-primary" disabled={busy} onClick={() => void onGenerate()}>
                 Build my study path
               </button>
@@ -254,12 +282,20 @@ export default function App() {
             <>
               <DayStrip today={today} stations={stations} onJump={jumpToDay} />
 
+              {nextUp && (
+                <NextUpHero
+                  station={nextUp}
+                  busy={busy}
+                  onDone={(id) => void onCheck(id, 'done')}
+                  onSkip={(id) => void onCheck(id, 'skipped')}
+                />
+              )}
+
               {overdue.length > 0 && (
                 <div className="path-section is-overdue">
                   <h2 className="path-heading">Still open from earlier</h2>
-                  <p className="quiet">Mark done, skip, or hit Replan to fold these into free evenings ahead.</p>
                   <div className="station-stack">
-                    {overdue.map((station) => (
+                    {overdue.filter((s) => s.id !== nextUp?.id).map((station) => (
                       <StationCard
                         key={station.id}
                         station={station}
@@ -275,20 +311,56 @@ export default function App() {
               <div className="path-section" ref={todayRef}>
                 <h2 className="path-heading">Today · do these</h2>
                 {todayStations.length === 0 ? (
-                  <p className="quiet">No stations today. Use the week strip to jump ahead, or replan if you skipped earlier.</p>
-                ) : (
-                  <div className="station-stack">
-                    {todayStations.map((station, index) => (
-                      <StationCard
-                        key={station.id}
-                        station={station}
-                        featured={index === 0 && station.status === 'planned'}
-                        onDone={(id) => void onCheck(id, 'done')}
-                        onSkip={(id) => void onCheck(id, 'skipped')}
-                        onReset={(id) => void onCheck(id, 'planned')}
-                      />
-                    ))}
+                  <div className="empty-today">
+                    <p className="quiet">No stations today.</p>
+                    <div className="empty-today-actions">
+                      {nextLaterDate && (
+                        <button type="button" className="btn-secondary btn-small" onClick={() => jumpToDay(nextLaterDate)}>
+                          Jump to {formatDay(nextLaterDate)}
+                        </button>
+                      )}
+                      {overdue.length > 0 && (
+                        <button type="button" className="btn-secondary btn-small" disabled={busy} onClick={() => void onReplan()}>
+                          Replan missed work
+                        </button>
+                      )}
+                    </div>
                   </div>
+                ) : (
+                  <>
+                    {restToday.length > 0 && (
+                      <div className="station-stack">
+                        {restToday.map((station) => (
+                          <StationCard
+                            key={station.id}
+                            station={station}
+                            onDone={(id) => void onCheck(id, 'done')}
+                            onSkip={(id) => void onCheck(id, 'skipped')}
+                            onReset={(id) => void onCheck(id, 'planned')}
+                          />
+                        ))}
+                      </div>
+                    )}
+                    {restToday.length === 0 && todayOpen.length <= 1 && todayFinished.length === 0 && (
+                      <p className="quiet">That’s your only open block today — use the hero above.</p>
+                    )}
+                    {todayFinished.length > 0 && (
+                      <details className="finished-tray">
+                        <summary>Finished today · {todayFinished.length}</summary>
+                        <div className="station-stack">
+                          {todayFinished.map((station) => (
+                            <StationCard
+                              key={station.id}
+                              station={station}
+                              onDone={(id) => void onCheck(id, 'done')}
+                              onSkip={(id) => void onCheck(id, 'skipped')}
+                              onReset={(id) => void onCheck(id, 'planned')}
+                            />
+                          ))}
+                        </div>
+                      </details>
+                    )}
+                  </>
                 )}
               </div>
 
@@ -332,6 +404,23 @@ export default function App() {
           onSend={(text) => void onSend(text)}
         />
       </main>
+
+      <div className="mobile-sticky" aria-label="Quick actions">
+        <span>{todayOpen.length > 0 ? `${todayOpen.length} left · ${formatMinutes(todayMinutesLeft)}` : 'Today clear'}</span>
+        <button
+          type="button"
+          className="btn-primary btn-small"
+          disabled={busy || !nextUp}
+          onClick={() => nextUp && void onCheck(nextUp.id, 'done')}
+        >
+          Done
+        </button>
+        <button type="button" className="btn-secondary btn-small" onClick={() => setMobilePane('assistant')}>
+          Ask
+        </button>
+      </div>
+
+      {toast && <div className="toast" role="status">{toast}</div>}
 
       {profileOpen && (
         <ProfileDrawer
