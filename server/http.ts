@@ -4,8 +4,10 @@ import {
   checkIn,
   generatePlan,
   getBootstrap,
+  releaseAndReplan,
   removeTopic,
   replan,
+  saveDayPulse,
   updateProfile,
   upsertTopic,
 } from './domain/planService.ts'
@@ -54,6 +56,19 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse): Prom
     }
     if (req.method === 'POST' && path === '/api/plan/replan') {
       json(res, 200, { plan: await replan() })
+      return true
+    }
+    if (req.method === 'POST' && path === '/api/plan/release-replan') {
+      json(res, 200, { plan: await releaseAndReplan() })
+      return true
+    }
+    if (req.method === 'POST' && path === '/api/plan/pulse') {
+      const body = await readJson(req) as { feel?: 'light' | 'steady' | 'heavy'; note?: string }
+      if (!body.feel) {
+        json(res, 400, { error: 'feel required' })
+        return true
+      }
+      json(res, 200, { plan: await saveDayPulse({ feel: body.feel, note: body.note }) })
       return true
     }
     if (req.method === 'POST' && path === '/api/stations/check-in') {

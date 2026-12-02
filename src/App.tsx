@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { AssistantRail } from './components/AssistantRail.tsx'
 import { DayStrip } from './components/DayStrip.tsx'
+import { FocusRun } from './components/FocusRun.tsx'
 import { Logo } from './components/Icons.tsx'
 import { IntegrationsPanel } from './components/IntegrationsPanel.tsx'
 import { NextUpHero } from './components/NextUpHero.tsx'
+import { PathMap } from './components/PathMap.tsx'
+import { PathPulse } from './components/PathPulse.tsx'
 import { SetupWalkthrough } from './components/SetupWalkthrough.tsx'
 import { StationCard } from './components/StationCard.tsx'
+import { StationFork } from './components/StationFork.tsx'
+import { TrailMemory } from './components/TrailMemory.tsx'
 import { useStageIntro } from './hooks/useMotion.ts'
 import {
   chatAgent,
@@ -14,12 +19,14 @@ import {
   fetchBootstrap,
   generatePlan,
   health,
+  releaseAndReplanPath,
   replanPath,
   saveProfile,
+  savePulse,
   saveTopic,
 } from './lib/api.ts'
 import { formatDay, formatDayLong, formatMinutes, todayISO } from './lib/format.ts'
-import type { AgentAttachment, ChatMessage, Plan } from './types.ts'
+import type { AgentAttachment, ChatMessage, DayPulseFeel, Plan } from './types.ts'
 
 type MobilePane = 'path' | 'assistant' | 'integrations'
 
@@ -40,7 +47,12 @@ export default function App() {
   const [anthropic, setAnthropic] = useState(false)
   const [toast, setToast] = useState('')
   const [pulse, setPulse] = useState(false)
+  const [focusStationId, setFocusStationId] = useState<string | null>(null)
+  const [mapHighlightId, setMapHighlightId] = useState<string | null>(null)
+  const [pulseOpen, setPulseOpen] = useState(false)
+  const [finishedOpen, setFinishedOpen] = useState(false)
   const autoOnboardRef = useRef(false)
+  const finishedTrayRef = useRef<HTMLDetailsElement>(null)
 
   const reload = useCallback(async () => {
     const next = await fetchBootstrap()
@@ -117,6 +129,10 @@ export default function App() {
   const nextUp = todayOpen[0] ?? overdue[0] ?? later.flatMap(([, list]) => list).find((s) => s.status === 'planned')
   const restToday = todayOpen.filter((station) => station.id !== nextUp?.id)
   const nextLaterDate = later[0]?.[0]
+  const focusStation = focusStationId
+    ? stations.find((station) => station.id === focusStationId) ?? null
+    : null
+  const pathActiveId = mapHighlightId ?? nextUp?.id
 
   async function withBusy(action: () => Promise<void>) {
     setBusy(true)
@@ -149,6 +165,33 @@ export default function App() {
       applyPlan(next)
       await reload()
       setToast('Path replanned.')
+    })
+  }
+
+  async function onReleaseFork() {
+    await withBusy(async () => {
+      const { plan: next } = await releaseAndReplanPath()
+      applyPlan(next)
+      await reload()
+      setToast('Missed stops released · path reshaped ahead.')
+    })
+  }
+
+  async function onSavePulse(feel: DayPulseFeel, note: string) {
+    await withBusy(async () => {
+      const { plan: next } = await savePulse(feel, note || undefined)
+      applyPlan(next)
+      setToast(`Pulse saved · today felt ${feel}.`)
+    })
+  }
+
+  async function onPulseReshape() {
+    await withBusy(async () => {
+      const { plan: next } = await replanPath()
+      applyPlan(next)
+      await reload()
+      setPulseOpen(false)
+      setToast('Tomorrow reshaped from today’s pulse.')
     })
   }
 
@@ -212,6 +255,50 @@ export default function App() {
       return
     }
     dayRefs.current[date]?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  function onSelectPathStation(stationId: string) {
+    setMapHighlightId(stationId)
+    const target = stations.find((station) => station.id === stationId)
+    if (!target) return
+    if (target.status === 'done' && target.date === today) {
+      setFinishedOpen(true)
+      window.setTimeout(() => {
+        finishedTrayRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        document.getElementById(`station-${stationId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      }, 120)
+      return
+    }
+    jumpToDay(target.date)
+    window.setTimeout(() => {
+      document.getElementById(`station-${stationId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }, 180)
+  }
+
+  function onTrailOpen(stationId: string) {
+    const target = stations.find((station) => station.id === stationId)
+    if (!target) return
+    setMapHighlightId(stationId)
+    if (target.date === today && target.status !== 'planned') {
+      setFinishedOpen(true)
+      todayRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      window.setTimeout(() => {
+        finishedTrayRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        document.getElementById(`station-${stationId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      }, 160)
+      return
+    }
+    onSelectPathStation(stationId)
+  }
+
+  async function onFocusCheck(stationId: string, status: 'done' | 'skipped') {
+    setFocusStationId(null)
+    await onCheck(stationId, status)
+  }
+
+  function onForkCatchUp(stationId: string) {
+    setMapHighlightId(stationId)
+    setFocusStationId(stationId)
   }
 
   if (!boot || !student) {
@@ -326,34 +413,52 @@ export default function App() {
             <>
               <DayStrip today={today} stations={stations} onJump={jumpToDay} />
 
-              {nextUp && (
+              <PathMap
+                today={today}
+                stations={stations}
+                activeId={pathActiveId}
+                onSelect={onSelectPathStation}
+              />
+
+              <TrailMemory stations={stations} onOpen={onTrailOpen} />
+
+              {overdue.length > 0 && (
+                <StationFork
+                  overdue={overdue}
+                  busy={busy}
+                  onCatchUp={onForkCatchUp}
+                  onRelease={() => void onReleaseFork()}
+                />
+              )}
+
+              {nextUp && nextUp.date >= today && (
                 <NextUpHero
                   station={nextUp}
+                  today={today}
                   busy={busy}
                   leftToday={todayOpen.length}
+                  onFocusRun={(id) => setFocusStationId(id)}
                   onDone={(id) => void onCheck(id, 'done')}
                   onSkip={(id) => void onCheck(id, 'skipped')}
                 />
               )}
 
-              {overdue.length > 0 && (
-                <div className="path-section is-overdue">
-                  <h2 className="path-heading">Catch up</h2>
-                  <p className="path-sub">Missed blocks from earlier — clear them or replan.</p>
-                  <div className="station-stack">
-                    {overdue.filter((s) => s.id !== nextUp?.id).map((station, index) => (
-                      <StationCard
-                        key={station.id}
-                        station={station}
-                        step={index + 1}
-                        onDone={(id) => void onCheck(id, 'done')}
-                        onSkip={(id) => void onCheck(id, 'skipped')}
-                        onReset={(id) => void onCheck(id, 'planned')}
-                      />
-                    ))}
-                  </div>
-                </div>
-              )}
+              <div className="close-day-row">
+                <button
+                  type="button"
+                  className="btn-secondary btn-small close-day-btn"
+                  disabled={busy}
+                  onClick={() => setPulseOpen(true)}
+                >
+                  Close the day
+                </button>
+                {plan.pulse?.feel && (
+                  <span className="quiet">
+                    Last pulse · {plan.pulse.feel}
+                    {plan.pulse.note ? ` · “${plan.pulse.note}”` : ''}
+                  </span>
+                )}
+              </div>
 
               <div className="path-section" ref={todayRef}>
                 <h2 className="path-heading">Today’s path</h2>
@@ -384,10 +489,12 @@ export default function App() {
                           <StationCard
                             key={station.id}
                             station={station}
+                            today={today}
                             step={index + 2}
                             onDone={(id) => void onCheck(id, 'done')}
                             onSkip={(id) => void onCheck(id, 'skipped')}
                             onReset={(id) => void onCheck(id, 'planned')}
+                            onFocusRun={(id) => setFocusStationId(id)}
                           />
                         ))}
                       </div>
@@ -396,7 +503,12 @@ export default function App() {
                       <p className="quiet">One station left — the hero above is your whole path today.</p>
                     )}
                     {todayFinished.length > 0 && (
-                      <details className="finished-tray">
+                      <details
+                        className="finished-tray"
+                        ref={finishedTrayRef}
+                        open={finishedOpen}
+                        onToggle={(event) => setFinishedOpen(event.currentTarget.open)}
+                      >
                         <summary>
                           <span>Cleared today</span>
                           <em>{todayFinished.length}</em>
@@ -406,6 +518,7 @@ export default function App() {
                             <StationCard
                               key={station.id}
                               station={station}
+                              today={today}
                               onDone={(id) => void onCheck(id, 'done')}
                               onSkip={(id) => void onCheck(id, 'skipped')}
                               onReset={(id) => void onCheck(id, 'planned')}
@@ -437,9 +550,11 @@ export default function App() {
                           <StationCard
                             key={station.id}
                             station={station}
+                            today={today}
                             onDone={(id) => void onCheck(id, 'done')}
                             onSkip={(id) => void onCheck(id, 'skipped')}
                             onReset={(id) => void onCheck(id, 'planned')}
+                            onFocusRun={station.status === 'planned' ? (id) => setFocusStationId(id) : undefined}
                           />
                         ))}
                       </div>
@@ -475,6 +590,25 @@ export default function App() {
       </div>
 
       {toast && <div className="toast" role="status">{toast}</div>}
+
+      {focusStation && (
+        <FocusRun
+          station={focusStation}
+          today={today}
+          onDone={(id) => void onFocusCheck(id, 'done')}
+          onSkip={(id) => void onFocusCheck(id, 'skipped')}
+          onClose={() => setFocusStationId(null)}
+        />
+      )}
+
+      <PathPulse
+        open={pulseOpen}
+        busy={busy}
+        lastPulse={plan?.pulse}
+        onClose={() => setPulseOpen(false)}
+        onSave={onSavePulse}
+        onReshape={onPulseReshape}
+      />
 
       {setupOpen && (
         <SetupWalkthrough

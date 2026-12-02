@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react'
 import { formatMinutes, weightLabel } from '../lib/format.ts'
+import { stationWhy } from '../lib/stationWhy.ts'
 import type { Station } from '../types.ts'
 
 type StationCardProps = {
   station: Station
+  today: string
   featured?: boolean
   step?: number
   onDone: (id: string) => void
   onSkip: (id: string) => void
   onReset: (id: string) => void
+  onFocusRun?: (id: string) => void
 }
 
 const KIND_MARK: Record<string, string> = {
@@ -17,7 +20,16 @@ const KIND_MARK: Record<string, string> = {
   practice: 'Practice',
 }
 
-export function StationCard({ station, featured, step, onDone, onSkip, onReset }: StationCardProps) {
+export function StationCard({
+  station,
+  today,
+  featured,
+  step,
+  onDone,
+  onSkip,
+  onReset,
+  onFocusRun,
+}: StationCardProps) {
   const collapsedByDefault = station.status === 'done' || station.status === 'skipped'
   const [expanded, setExpanded] = useState(!collapsedByDefault)
   const [pop, setPop] = useState(false)
@@ -36,6 +48,7 @@ export function StationCard({ station, featured, step, onDone, onSkip, onReset }
 
   return (
     <article
+      id={`station-${station.id}`}
       className={`station${featured ? ' is-featured' : ''} is-${station.status}${minimized ? ' is-minimized' : ''}${pop ? ' is-pop' : ''}`}
     >
       <div className="station-rail" aria-hidden="true">
@@ -61,9 +74,12 @@ export function StationCard({ station, featured, step, onDone, onSkip, onReset }
             </div>
             <h3>{station.topic.title}</h3>
             {!minimized && (
-              <p className="station-meta">
-                Mastery {station.topic.mastery}% · due {station.topic.deadline}
-              </p>
+              <>
+                <p className="station-meta">
+                  Mastery {station.topic.mastery}% · due {station.topic.deadline}
+                </p>
+                <p className="station-why">{stationWhy(station, today)}</p>
+              </>
             )}
             {minimized && station.materials.length > 0 && (
               <p className="station-meta">{station.materials.length} materials tucked away</p>
@@ -72,6 +88,11 @@ export function StationCard({ station, featured, step, onDone, onSkip, onReset }
 
           {open ? (
             <div className="station-actions">
+              {onFocusRun && (
+                <button type="button" className="btn-secondary btn-small" onClick={() => onFocusRun(station.id)}>
+                  Focus
+                </button>
+              )}
               <button
                 type="button"
                 className="station-check"

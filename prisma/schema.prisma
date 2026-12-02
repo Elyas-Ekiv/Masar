@@ -50,6 +50,8 @@ model Plan {
   studentId  String
   student    Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
   weekStart  String
+  /// JSON: { feel?: "light"|"steady"|"heavy", note?: string, at?: string }
+  pulseJson  String    @default("{}")
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
   stations   Station[]

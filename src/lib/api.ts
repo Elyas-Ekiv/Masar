@@ -1,4 +1,4 @@
-import type { AgentAttachment, AgentCard, Bootstrap, Plan, Student } from '../types.ts'
+import type { AgentAttachment, AgentCard, Bootstrap, DayPulseFeel, Plan, Student } from '../types.ts'
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, {
@@ -32,6 +32,17 @@ export function generatePlan() {
 
 export function replanPath() {
   return request<{ plan: Plan }>('/api/plan/replan', { method: 'POST', body: '{}' })
+}
+
+export function releaseAndReplanPath() {
+  return request<{ plan: Plan }>('/api/plan/release-replan', { method: 'POST', body: '{}' })
+}
+
+export function savePulse(feel: DayPulseFeel, note?: string) {
+  return request<{ plan: Plan }>('/api/plan/pulse', {
+    method: 'POST',
+    body: JSON.stringify({ feel, note }),
+  })
 }
 
 export function checkIn(stationId: string, status: 'done' | 'skipped' | 'planned') {

@@ -177,6 +177,55 @@ export async function checkIn(stationId: string, status: 'done' | 'skipped' | 'p
   return serializePlan(plan)
 }
 
+export type DayPulseFeel = 'light' | 'steady' | 'heavy'
+
+export async function saveDayPulse(input: { feel: DayPulseFeel; note?: string }) {
+  const feel = input.feel
+  if (feel !== 'light' && feel !== 'steady' && feel !== 'heavy') {
+    throw Object.assign(new Error('feel must be light, steady, or heavy.'), { status: 400 })
+  }
+  const student = await ensureStudent()
+  const latest = await prisma.plan.findFirst({
+    where: { studentId: student.id },
+    orderBy: { createdAt: 'desc' },
+  })
+  if (!latest) throw Object.assign(new Error('No plan to pulse yet.'), { status: 400 })
+  const note = (input.note ?? '').trim().slice(0, 240)
+  const pulse = {
+    feel,
+    note: note || undefined,
+    at: new Date().toISOString(),
+  }
+  const plan = await prisma.plan.update({
+    where: { id: latest.id },
+    data: { pulseJson: JSON.stringify(pulse) },
+    include: stationInclude,
+  })
+  return serializePlan(plan)
+}
+
+/** Skip overdue planned stations, then rebuild the path forward. */
+export async function releaseAndReplan() {
+  const student = await ensureStudent()
+  const latest = await prisma.plan.findFirst({
+    where: { studentId: student.id },
+    orderBy: { createdAt: 'desc' },
+    include: { stations: true },
+  })
+  if (!latest) return replan()
+  const today = todayISO()
+  const overdueIds = latest.stations
+    .filter((station) => station.date < today && station.status === 'planned')
+    .map((station) => station.id)
+  if (overdueIds.length > 0) {
+    await prisma.station.updateMany({
+      where: { id: { in: overdueIds } },
+      data: { status: 'skipped' },
+    })
+  }
+  return replan()
+}
+
 export async function findResources(topicQuery: string) {
   const catalog = await prisma.catalogItem.findMany()
   const topics = await prisma.topic.findMany({ where: { studentId: STUDENT_ID } })
@@ -238,10 +287,30 @@ function serializeStudent(student: {
   }
 }
 
+function parsePulse(raw: string | null | undefined): {
+  feel?: 'light' | 'steady' | 'heavy'
+  note?: string
+  at?: string
+} | null {
+  if (!raw || raw === '{}') return null
+  try {
+    const parsed = JSON.parse(raw) as { feel?: string; note?: string; at?: string }
+    if (parsed.feel !== 'light' && parsed.feel !== 'steady' && parsed.feel !== 'heavy') return null
+    return {
+      feel: parsed.feel,
+      note: typeof parsed.note === 'string' ? parsed.note : undefined,
+      at: typeof parsed.at === 'string' ? parsed.at : undefined,
+    }
+  } catch {
+    return null
+  }
+}
+
 function serializePlan(plan: {
   id: string
   weekStart: string
   createdAt: Date
+  pulseJson?: string | null
   stations: {
     id: string
     date: string
@@ -256,6 +325,7 @@ function serializePlan(plan: {
     id: plan.id,
     weekStart: plan.weekStart,
     createdAt: plan.createdAt.toISOString(),
+    pulse: parsePulse(plan.pulseJson),
     stations: plan.stations.map((station) => ({
       id: station.id,
       date: station.date,

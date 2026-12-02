@@ -34,10 +34,19 @@ export type Station = {
   materials: Material[]
 }
 
+export type DayPulseFeel = 'light' | 'steady' | 'heavy'
+
+export type DayPulse = {
+  feel: DayPulseFeel
+  note?: string
+  at?: string
+}
+
 export type Plan = {
   id: string
   weekStart: string
   createdAt: string
+  pulse?: DayPulse | null
   stations: Station[]
 }
 
