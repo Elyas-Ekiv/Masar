@@ -24,14 +24,14 @@ Runtime env — no rebuild needed except the first deploy:
 
 ```
 ANTHROPIC_API_KEY=sk-ant-your-key-here
-ANTHROPIC_MODEL=claude-sonnet-4-5
+ANTHROPIC_MODEL=claude-sonnet-5-5
 MS_CLIENT_ID=
 HOST=0.0.0.0
 PORT=3000
 ```
 
 - `ANTHROPIC_API_KEY` — required for Claude to set days and topics from chat.
-- `ANTHROPIC_MODEL` — optional; defaults to `claude-sonnet-4-5`.
+- `ANTHROPIC_MODEL` — optional; defaults to `claude-sonnet-5-5`.
 - `MS_CLIENT_ID` — optional Azure app ID for Outlook sign-in. Add the Dokploy URL (e.g. `https://masar.your-domain`) as a Single-page application redirect URI. Without it, students can still import an Outlook `.ics` file.
 - `PORT` — keep `3000` unless you change the Dokploy port mapping.
 

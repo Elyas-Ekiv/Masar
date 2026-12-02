@@ -31,7 +31,7 @@ export async function runAgent(input: AgentRequest): Promise<AgentResult> {
   const extra = await loadMcpTools(input.mcpServers ?? [])
   const tools = [...MASAR_TOOLS, ...extra.tools] as Anthropic.Messages.ToolUnion[]
   const client = new Anthropic({ apiKey: key })
-  const model = process.env.ANTHROPIC_MODEL || 'claude-sonnet-4-5'
+  const model = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5'
   const mutations: AgentMutation[] = []
 
   const messages: Anthropic.Messages.MessageParam[] = input.messages.map((message) => ({
