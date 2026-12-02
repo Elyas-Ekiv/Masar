@@ -323,6 +323,7 @@ export default function App() {
                 <NextUpHero
                   station={nextUp}
                   busy={busy}
+                  leftToday={todayOpen.length}
                   onDone={(id) => void onCheck(id, 'done')}
                   onSkip={(id) => void onCheck(id, 'skipped')}
                 />
@@ -330,12 +331,14 @@ export default function App() {
 
               {overdue.length > 0 && (
                 <div className="path-section is-overdue">
-                  <h2 className="path-heading">Still open from earlier</h2>
+                  <h2 className="path-heading">Catch up</h2>
+                  <p className="path-sub">Missed blocks from earlier — clear them or replan.</p>
                   <div className="station-stack">
-                    {overdue.filter((s) => s.id !== nextUp?.id).map((station) => (
+                    {overdue.filter((s) => s.id !== nextUp?.id).map((station, index) => (
                       <StationCard
                         key={station.id}
                         station={station}
+                        step={index + 1}
                         onDone={(id) => void onCheck(id, 'done')}
                         onSkip={(id) => void onCheck(id, 'skipped')}
                         onReset={(id) => void onCheck(id, 'planned')}
@@ -346,7 +349,10 @@ export default function App() {
               )}
 
               <div className="path-section" ref={todayRef}>
-                <h2 className="path-heading">Today · do these</h2>
+                <h2 className="path-heading">Today’s path</h2>
+                {restToday.length > 0 && (
+                  <p className="path-sub">After the hero — keep clearing stations in order.</p>
+                )}
                 {todayStations.length === 0 ? (
                   <div className="empty-today">
                     <p className="quiet">No stations today.</p>
@@ -367,10 +373,11 @@ export default function App() {
                   <>
                     {restToday.length > 0 && (
                       <div className="station-stack">
-                        {restToday.map((station) => (
+                        {restToday.map((station, index) => (
                           <StationCard
                             key={station.id}
                             station={station}
+                            step={index + 2}
                             onDone={(id) => void onCheck(id, 'done')}
                             onSkip={(id) => void onCheck(id, 'skipped')}
                             onReset={(id) => void onCheck(id, 'planned')}
@@ -379,11 +386,14 @@ export default function App() {
                       </div>
                     )}
                     {restToday.length === 0 && todayOpen.length <= 1 && todayFinished.length === 0 && (
-                      <p className="quiet">That’s your only open block today — use the hero above.</p>
+                      <p className="quiet">One station left — the hero above is your whole path today.</p>
                     )}
                     {todayFinished.length > 0 && (
                       <details className="finished-tray">
-                        <summary>Finished today · {todayFinished.length}</summary>
+                        <summary>
+                          <span>Cleared today</span>
+                          <em>{todayFinished.length}</em>
+                        </summary>
                         <div className="station-stack">
                           {todayFinished.map((station) => (
                             <StationCard
@@ -402,7 +412,7 @@ export default function App() {
               </div>
 
               <div className="path-section">
-                <h2 className="path-heading">Coming up</h2>
+                <h2 className="path-heading">Ahead on the path</h2>
                 {later.length === 0 ? (
                   <p className="quiet">The rest of your horizon is clear.</p>
                 ) : (
