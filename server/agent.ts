@@ -168,7 +168,11 @@ async function templateAgent(text: string): Promise<AgentResult> {
     const boot = await getBootstrap()
     const fromStation = materialCardsFromStations(boot.plan?.stations ?? [], topic)
     const first = cards.cards[0]
-    if (fromStation && first?.type === 'materials' && first.items.length === 0) {
+    if (
+      fromStation?.type === 'materials'
+      && first?.type === 'materials'
+      && first.items.length === 0
+    ) {
       return {
         message: `Materials already on your path for ${fromStation.topic}.`,
         cards: [fromStation],
